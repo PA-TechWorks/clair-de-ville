@@ -4,7 +4,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const page = $("#page"), champ = $("#champ"), liste = $("#liste");
 const NOMS = { soleil: "Grand soleil", eclaircies: "Éclaircies", nuageux: "Nuageux", orage: "Orage" };
 const echappe = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const normal = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-'’]/g, " ");
+const normal = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/œ/g, "oe").replace(/[-'’]/g, " ").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte");
 const nb = (x, d = 0) => x.toLocaleString("fr-FR", { maximumFractionDigits: d });
 const euros = (x) => x === null ? "n. c." : `${nb(x)} €`;
 const pct = (x) => x === null ? "n. c." : `${nb(x * 100, 1)} %`;
@@ -108,12 +109,28 @@ function courbe(c) {
     <p class="note">Épargne brute pour 100 € de recettes de fonctionnement.</p></section>`;
 }
 
+function position(c) {
+  const v = c.jumelles.map((j) => j[5]).filter((t) => t !== null), moi = c.ind.taux;
+  if (v.length < 5 || moi === null) return "";
+  const tous = [...v, moi], min = Math.min(0, ...tous), max = Math.max(...tous), x = (t) => 30 + (t - min) / (max - min || 1) * 600;
+  const dessous = v.filter((t) => t < moi).length;
+  const constat = dessous === 0 ? "Aucune de ses jumelles n'épargne une plus petite part de ses recettes"
+    : dessous === v.length ? "Elle épargne une plus grande part de ses recettes que toutes ses jumelles"
+      : `Elle épargne une plus grande part de ses recettes que ${dessous} de ses ${v.length} jumelles`;
+  return `<p><strong>${constat}.</strong></p>
+    <svg class="points" viewBox="0 0 660 92" role="img" aria-label="${pct(moi)} d'épargne brute, contre ${pct(Math.min(...v))} à ${pct(Math.max(...v))} chez les jumelles">
+    <line x1="30" x2="630" y1="52" y2="52"/>${v.map((t) => `<circle cx="${x(t)}" cy="52" r="8"/>`).join("")}<circle class="moi" cx="${x(moi)}" cy="52" r="13"/>
+    <text class="val" x="${Math.min(530, Math.max(130, x(moi)))}" y="26" text-anchor="middle">${echappe(c.nom)}, ${pct(moi)}</text>
+    <text x="30" y="88">${pct(min)}</text><text x="630" y="88" text-anchor="end">${pct(max)}</text></svg>`;
+}
+
 function comparaison(c) {
   const l = [["Épargne brute, sur 3 ans", pct, "taux"], ["Délai pour rembourser la dette", ans, "ans"],
     ["Dette par habitant", euros, "dette_hab"], ["Équipement par habitant et par an", euros, "equip_hab"],
     ["Part des recettes prise par le personnel et les intérêts", pct, "rigidite"]];
   return `<section><h2>Face à ses villes jumelles</h2>
     <p>${c.jumelles.length} communes proches par la taille, le revenu des habitants et le caractère rural, montagnard ou touristique.${c.fragile ? " <strong>Attention : cette commune a peu d'équivalents, la comparaison est fragile.</strong>" : ""}</p>
+    ${position(c)}
     <div class="defile"><table><thead><tr><th scope="col">Indicateur</th><th scope="col">${echappe(c.nom)}</th><th scope="col">Médiane des jumelles</th></tr></thead>
     <tbody>${l.map(([n, f, k]) => `<tr><th scope="row">${n}</th><td>${f(c.ind[k])}</td><td>${f(c.mediane[k])}</td></tr>`).join("")}</tbody></table></div>
     <details><summary>Voir les villes jumelles</summary><ul class="jumelles">${c.jumelles.map(([code, nom, dep, pop, m]) => `<li><a href="#/${echappe(code)}">${echappe(nom)}</a> <small>${echappe(dep)}, ${nb(pop)} hab., ${NOMS[m].toLowerCase()}</small></li>`).join("")}</ul></details></section>`;
@@ -151,7 +168,7 @@ function expert(c) {
     <tbody>${l.map(([nom, k]) => `<tr><th scope="row">${nom}</th>${c.series[k].map((v) => `<td>${v === null ? "n. c." : nb(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <details><summary>Comment la note est calculée</summary><ul>
       <li>Épargne brute sur recettes, sur trois ans : 2 points dès ${pct(s.taux_haut)}, 1 point dès ${pct(s.taux_bas)}.</li>
-      <li>Dette divisée par l'épargne brute moyenne : 2 points sous ${s.ans_bas} ans, 1 point jusqu'à ${s.ans_haut} ans.</li>
+      <li>Dette divisée par l'épargne brute moyenne : 2 points sous ${s.ans_bas} ans, 1 point jusqu'à ${s.ans_haut} ans. Aucun point si l'épargne est nulle ou négative, même sans dette.</li>
       <li>Épargne nette positive : 2 points pour trois années sur trois, 1 point pour deux.</li>
       <li>6 points : grand soleil. 4 ou 5 : éclaircies. 2 ou 3 : nuageux. 0 ou 1 : orage.</li></ul>
       <p>Ces seuils s'inspirent d'usages courants. Ce ne sont pas des limites légales.</p></details>

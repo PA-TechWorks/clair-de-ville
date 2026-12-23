@@ -14,7 +14,7 @@ export function signaux(rec, eb, en, dette) {
 export function points({ taux, ans, positives }, s) {
   return [
     taux === null ? 0 : taux >= s.taux_haut ? 2 : taux >= s.taux_bas ? 1 : 0,
-    ans === null ? 0 : ans < s.ans_bas ? 2 : ans <= s.ans_haut ? 1 : 0,
+    ans === null || taux === null || taux <= 0 ? 0 : ans < s.ans_bas ? 2 : ans <= s.ans_haut ? 1 : 0,
     positives === 3 ? 2 : positives === 2 ? 1 : 0,
   ];
 }

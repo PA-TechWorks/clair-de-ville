@@ -34,3 +34,12 @@ def test_epargne_negative():
     s = signaux([1000] * 3, [-50] * 3, [-60] * 3, 500)
     assert s["ans"] is None and meteo(points(s)) == "orage"
     assert "dépense 105" in phrases(s)[0] and "aucune épargne" in phrases(s)[1]
+
+
+def test_sans_dette_mais_en_deficit_n_est_pas_rassurant():
+    assert meteo(points(signaux([1000] * 3, [-50] * 3, [-50] * 3, 0))) == "orage"
+
+
+def test_le_texte_ne_contredit_pas_le_seuil():
+    s = signaux([1000] * 3, [99.7] * 3, [1] * 3, 0)
+    assert points(s)[0] == 1 and "garde 9,9 " in phrases(s)[0]

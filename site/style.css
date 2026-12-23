@@ -50,6 +50,8 @@ button:hover { background: var(--lune); color: var(--nuit); }
 .postes li { display: flex; align-items: center; gap: .7rem; } .postes i { width: 1rem; height: 1rem; border-radius: .25rem; } .postes strong { margin-left: auto; }
 .courbe { width: 100%; display: block; } .courbe path { fill: none; stroke: var(--lune); stroke-width: 3; } .courbe circle { fill: var(--lune); }
 .courbe text { fill: var(--doux); font-size: 13px; } .courbe .val { fill: var(--texte); font-size: 16px; font-weight: 650; }
+.points { width: 100%; display: block; margin: 0 0 1.5rem; } .points line { stroke: var(--trait); stroke-width: 2; } .points circle { fill: var(--doux); fill-opacity: .55; } .points .moi { fill: var(--lune); fill-opacity: 1; stroke: var(--nuit); stroke-width: 3; }
+.points text { fill: var(--doux); font-size: 14px; } .points .val { fill: var(--lune); font-size: 17px; font-weight: 650; }
 .zero { stroke: var(--doux); } .repere { stroke: var(--doux); stroke-dasharray: 3 6; }
 .defile { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -67,6 +69,7 @@ footer { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--trait); }
   body.fiche header { flex-direction: column; align-items: stretch; gap: .75rem; }
   .verdict, .deux { grid-template-columns: 1fr; gap: 1rem; }
   .halo { width: 9rem; } .halo .icone { width: 7rem; }
+  .points text { font-size: 21px; } .points .val { font-size: 25px; }
   .courbe text { font-size: 21px; } .courbe .val { font-size: 25px; } .courbe .impair { display: none; }
   .chiffres th:first-child { min-width: 9rem; } #recherche { width: 100%; }
 }

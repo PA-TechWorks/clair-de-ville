@@ -3,6 +3,8 @@
 site/verdict.js applique la même règle pour le simulateur ; un test vérifie leur égalité.
 """
 
+import math
+
 from .config import SEUILS
 
 METEOS = ["orage", "nuageux", "eclaircies", "soleil"]
@@ -25,7 +27,8 @@ def signaux(rec, eb, en, dette) -> dict:
 def points(s: dict, seuils: dict = SEUILS) -> list[int]:
     taux, ans = s["taux"], s["ans"]
     p_taux = 0 if taux is None else 2 if taux >= seuils["taux_haut"] else 1 if taux >= seuils["taux_bas"] else 0
-    p_ans = 0 if ans is None else 2 if ans < seuils["ans_bas"] else 1 if ans <= seuils["ans_haut"] else 0
+    # Vivre au-dessus de ses moyens annule le bonus « pas de dette ».
+    p_ans = 0 if ans is None or taux is None or taux <= 0 else 2 if ans < seuils["ans_bas"] else 1 if ans <= seuils["ans_haut"] else 0
     p_nette = {3: 2, 2: 1}.get(s["positives"], 0)
     return [p_taux, p_ans, p_nette]
 
@@ -36,19 +39,25 @@ def meteo(p: list[int]) -> str:
 
 
 def _nombre(x: float) -> str:
-    return (f"{x:.1f}".rstrip("0").rstrip(".") if abs(x) < 10 else f"{x:.0f}").replace(".", ",")
+    """Tronque au lieu d'arrondir : 9,97 ne doit pas s'afficher 10 s'il rate le seuil de 10."""
+    x = math.floor(x * 10 + 1e-9) / 10
+    return (f"{x:.1f}".removesuffix(".0")).replace(".", ",")
 
 
 def phrases(s: dict) -> list[str]:
     taux, ans = s["taux"], s["ans"]
     if taux is None:
         un = "Ses recettes ne permettent pas de calculer son épargne."
+    elif 0 < taux < 0.001:
+        un = "Ses recettes couvrent tout juste ses dépenses du quotidien."
     elif taux > 0:
         un = (f"Sur 100 € encaissés pour son quotidien, elle en garde {_nombre(taux * 100)} "
               "pour rembourser ses emprunts et investir.")
     else:
-        un = (f"Pour 100 € encaissés, elle en dépense {_nombre(100 - taux * 100)} "
-              "pour son seul quotidien.")
+        un = "Son quotidien lui coûte autant ou plus que ce qu'elle encaisse."
+        if taux <= -0.001:
+            un = (f"Pour 100 € encaissés, elle en dépense {_nombre(100 - taux * 100)} "
+                  "pour son seul quotidien.")
 
     if ans is None:
         deux = "Elle a des dettes, mais aucune épargne pour les rembourser."

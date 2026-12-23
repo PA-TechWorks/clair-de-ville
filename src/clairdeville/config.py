@@ -1,5 +1,6 @@
 """Chemins, agrégats OFGL et seuils : tout ce qu'on peut vouloir changer est ici."""
 
+from datetime import date
 from pathlib import Path
 
 RACINE = Path.cwd()
@@ -9,7 +10,7 @@ SQL = RACINE / "sql" / "communes.sql"
 
 API = "https://data.ofgl.fr/api/explore/v2.1/catalog/datasets/ofgl-base-communes/exports/csv"
 SOURCE = "https://www.data.gouv.fr/datasets/comptes-des-communes-2018-2025"
-ANNEES = range(2018, 2026)
+ANNEES = range(2018, date.today().year)  # une année pas encore publiée est ignorée
 
 COLONNES = [
     "exer", "com_code", "com_name", "dep_code", "dep_name", "epci_name",
@@ -40,3 +41,5 @@ SEUILS = {"taux_haut": 0.10, "taux_bas": 0.08, "ans_bas": 10.0, "ans_haut": 12.0
 
 NB_JUMELLES = 20
 TOLERANCE_ANOMALIES = 0.01  # au-delà de 1 % de lignes en anomalie, on ne publie pas
+COMMUNES_MINIMUM = 30_000  # la France en compte environ 35 000 : en dessous, le fichier est tronqué
+ANNEE_COMPLETE = 0.90  # une année ne compte que si elle couvre 90 % des communes de la mieux remplie

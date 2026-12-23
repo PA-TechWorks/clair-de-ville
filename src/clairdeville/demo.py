@@ -4,7 +4,9 @@ import csv
 
 import numpy as np
 
-from .config import AGREGATS, ANNEES, BRUT, COLONNES
+from .config import AGREGATS, BRUT, COLONNES
+
+ANNEES = range(2018, 2026)  # fixe, pour que les tests ne dépendent pas de la date
 
 DEBUTS = ["Val", "Mont", "Roche", "Clair", "Font", "Bois", "Pierre", "Haute", "Belle", "Aigue",
           "Noir", "Champ", "Vert", "Grand"]

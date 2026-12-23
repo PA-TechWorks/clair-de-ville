@@ -44,7 +44,7 @@ CSV de l'OFGL → DuckDB (SQL) → contrôles → Python (verdict, jumelles) →
 1. Dans **Settings > Pages**, choisir **GitHub Actions** comme source.
 2. Dans **Actions > Publier le site**, lancer le workflow avec les données `reelles` ou `demo`.
 
-Le site se met ensuite à jour chaque mois.
+Le site se met ensuite à jour chaque mois. GitHub suspend cette tâche après 60 jours sans activité sur le dépôt : il suffit alors de la réactiver dans l'onglet Actions.
 
 ## À faire
 

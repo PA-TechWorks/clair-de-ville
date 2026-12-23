@@ -10,7 +10,9 @@ import duckdb
 
 from .config import (
     AGREGATS,
+    ANNEE_COMPLETE,
     BRUT,
+    COMMUNES_MINIMUM,
     FACULTATIFS,
     INDISPENSABLES,
     SEUILS,
@@ -83,7 +85,9 @@ def indicateurs(annees: list[dict], s: dict) -> dict:
 
 def analyser(lignes: list[dict]) -> tuple[list[dict], list[dict], int]:
     """Sépare les communes analysées de celles dont les trois derniers comptes sont incomplets."""
-    derniere = max(x["annee"] for x in lignes)
+    par_annee = Counter(x["annee"] for x in lignes)
+    derniere = max(a for a, n in par_annee.items() if n >= ANNEE_COMPLETE * max(par_annee.values()))
+    lignes = [x for x in lignes if x["annee"] <= derniere]
     par_commune = defaultdict(list)
     for x in lignes:
         par_commune[x["code"]].append(x)
@@ -131,7 +135,7 @@ def fiche(c: dict, voisines: list[dict]) -> dict:
     return {
         "nom": c["nom"], "pop": c["pop"], "epci": c["epci"],
         "annees": [a["annee"] for a in c["annees"]],
-        "series": {k: [None if a[k] is None else round(a[k]) for a in c["annees"]] for k in AGREGATS},
+        "series": {k: [arrondi(a[k], 2) for a in c["annees"]] for k in AGREGATS},
         "points": c["points"], "meteo": c["meteo"], "phrases": phrases(c["signaux"]),
         "ind": {k: arrondi(v) for k, v in c["ind"].items()}, "mediane": mediane,
         "jumelles": [[v["code"], v["nom"], v["dep_code"], v["pop"], v["meteo"], arrondi(v["ind"]["taux"])]
@@ -150,6 +154,10 @@ def construire() -> dict:
     communes, absentes, derniere = analyser(lignes)
     if not communes:
         raise ControleEchoue("Aucune commune n'a trois années complètes.")
+    demo = (BRUT / "DEMO").exists()
+    if not demo and len(communes) < COMMUNES_MINIMUM:
+        raise ControleEchoue(f"{len(communes)} communes analysables, moins de {COMMUNES_MINIMUM} : "
+                             "le téléchargement est sans doute incomplet.")
     voisins = trouver(communes)
 
     departements = defaultdict(dict)
@@ -166,7 +174,7 @@ def construire() -> dict:
     ecrire(SITE_DATA / "index.json",
            [[c["code"], c["nom"], c["dep_code"], c["pop"] or 0] for c in communes + absentes])
     meta = {
-        "demo": (BRUT / "DEMO").exists(), "annee": derniere, "construit_le": date.today().isoformat(),
+        "demo": demo, "annee": derniere, "construit_le": date.today().isoformat(),
         "communes": len(communes), "absentes": len(absentes), "source": SOURCE, "seuils": SEUILS,
         "repartition": {m: Counter(c["meteo"] for c in communes)[m] for m in METEOS},
         "sensibilite": sensibilite(communes), "controle": controle,

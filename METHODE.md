@@ -20,7 +20,7 @@
 | Signal | 2 points | 1 point | 0 point |
 | --- | --- | --- | --- |
 | Taux d'épargne brute | 10 % ou plus | De 8 % à moins de 10 % | Moins de 8 % |
-| Désendettement | Moins de 10 ans, ou aucune dette | De 10 à 12 ans | Plus de 12 ans, ou aucune épargne |
+| Désendettement | Moins de 10 ans, ou aucune dette | De 10 à 12 ans | Plus de 12 ans, ou épargne nulle ou négative, même sans dette |
 | Épargne nette positive | 3 années sur 3 | 2 années sur 3 | 0 ou 1 année |
 
 6 points : grand soleil. 4 ou 5 : éclaircies. 2 ou 3 : nuageux. 0 ou 1 : orage.
@@ -36,11 +36,14 @@ Ce sont les 20 communes les plus proches selon la population (en logarithme, ave
 - Les agrégats indispensables existent dans le fichier.
 - Recettes − dépenses = épargne brute, à 1 € près.
 - Une commune n'a qu'un montant par année et par agrégat. Les années en conflit sont écartées.
+- Au moins 30 000 communes sont analysables, sinon le fichier est jugé tronqué.
+- Une année trop incomplète (moins de 90 % des communes) est ignorée.
 - Au-delà de 1 % d'anomalies, la publication est bloquée.
 - Une commune sans trois années complètes affiche « données absentes », jamais zéro.
 
 ## Limites
 
+- Les trois signaux dépendent tous de l'épargne : la note mesure surtout une capacité à dégager des marges.
 - Une dette élevée peut financer un investissement utile : la météo ne juge pas les choix politiques.
 - Une vente exceptionnelle peut encore peser, même sur trois ans.
 - Une commune qui a confié ses services à l'intercommunalité se compare mal à une autre.

@@ -31,4 +31,10 @@ def telecharger() -> None:
                 shutil.copyfileobj(reponse, f)
         except urllib.error.HTTPError as e:
             sys.exit(f"L'OFGL a refusé la demande pour {annee} ({e.code}) : {e.read(500).decode(errors='replace')}")
+        with cible.open(encoding="utf-8") as f:
+            vide = sum(1 for _, _ in zip(f, range(2))) < 2
+        if vide:
+            cible.unlink()
+            print(f"{annee} : pas encore publiée")
+            continue
         print(f"{annee} : {cible.stat().st_size / 1e6:.1f} Mo")
