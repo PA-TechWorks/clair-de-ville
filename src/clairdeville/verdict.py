@@ -1,0 +1,69 @@
+"""La règle de la météo et sa traduction en phrases.
+
+site/verdict.js applique la même règle pour le simulateur ; un test vérifie leur égalité.
+"""
+
+from .config import SEUILS
+
+METEOS = ["orage", "nuageux", "eclaircies", "soleil"]
+
+
+def signaux(rec, eb, en, dette) -> dict:
+    """rec, eb, en : trois dernières années. dette : encours de la dernière année."""
+    total_rec, total_eb = sum(rec), sum(eb)
+    taux = total_eb / total_rec if total_rec > 0 else None
+    moyenne = total_eb / len(eb)
+    if dette <= 0:
+        ans = 0.0
+    elif moyenne > 0:
+        ans = dette / moyenne
+    else:
+        ans = None  # pas d'épargne : le délai n'a pas de sens
+    return {"taux": taux, "ans": ans, "positives": sum(x > 0 for x in en)}
+
+
+def points(s: dict, seuils: dict = SEUILS) -> list[int]:
+    taux, ans = s["taux"], s["ans"]
+    p_taux = 0 if taux is None else 2 if taux >= seuils["taux_haut"] else 1 if taux >= seuils["taux_bas"] else 0
+    p_ans = 0 if ans is None else 2 if ans < seuils["ans_bas"] else 1 if ans <= seuils["ans_haut"] else 0
+    p_nette = {3: 2, 2: 1}.get(s["positives"], 0)
+    return [p_taux, p_ans, p_nette]
+
+
+def meteo(p: list[int]) -> str:
+    total = sum(p)
+    return METEOS[3 if total == 6 else 2 if total >= 4 else 1 if total >= 2 else 0]
+
+
+def _nombre(x: float) -> str:
+    return (f"{x:.1f}".rstrip("0").rstrip(".") if abs(x) < 10 else f"{x:.0f}").replace(".", ",")
+
+
+def phrases(s: dict) -> list[str]:
+    taux, ans = s["taux"], s["ans"]
+    if taux is None:
+        un = "Ses recettes ne permettent pas de calculer son épargne."
+    elif taux > 0:
+        un = (f"Sur 100 € encaissés pour son quotidien, elle en garde {_nombre(taux * 100)} "
+              "pour rembourser ses emprunts et investir.")
+    else:
+        un = (f"Pour 100 € encaissés, elle en dépense {_nombre(100 - taux * 100)} "
+              "pour son seul quotidien.")
+
+    if ans is None:
+        deux = "Elle a des dettes, mais aucune épargne pour les rembourser."
+    elif ans == 0:
+        deux = "Elle n'a pas de dette."
+    elif ans < 1:
+        deux = "Moins d'un an de cette épargne suffirait à rembourser toute sa dette."
+    else:
+        unite = "an" if ans < 2 else "ans"
+        deux = f"Il faudrait {_nombre(ans)} {unite} de cette épargne pour rembourser toute sa dette."
+
+    trois = {
+        3: "Une fois ses emprunts remboursés, il lui est resté de l'argent chaque année depuis trois ans.",
+        2: "À surveiller : une année sur trois, il ne restait rien après le remboursement des emprunts.",
+        1: "Point faible : deux années sur trois, il ne restait rien après le remboursement des emprunts.",
+        0: "Point faible : depuis trois ans, il ne reste rien après le remboursement des emprunts.",
+    }[s["positives"]]
+    return [un, deux, trois]

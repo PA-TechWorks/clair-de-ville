@@ -1,0 +1,47 @@
+# Méthode
+
+## Données
+
+- **Source :** [comptes des communes 2018-2025](https://www.data.gouv.fr/datasets/comptes-des-communes-2018-2025), calculés par l'OFGL à partir des balances de la DGFiP. Licence Ouverte 2.0.
+- **Périmètre :** budget principal seul. Les budgets annexes et l'intercommunalité ne sont pas comptés.
+
+## Cinq indicateurs
+
+| Indicateur | Calcul |
+| --- | --- |
+| Taux d'épargne brute | Épargne brute / recettes de fonctionnement, totaux sur 3 ans |
+| Désendettement | Dette de la dernière année / épargne brute annuelle moyenne sur 3 ans |
+| Épargne nette | Épargne brute − remboursements d'emprunts hors gestion active de la dette |
+| Équipement par habitant | Dépenses d'équipement / population, moyenne sur 5 ans au plus |
+| Rigidité | (Personnel + charges financières) / recettes de fonctionnement, dernière année |
+
+## La météo
+
+| Signal | 2 points | 1 point | 0 point |
+| --- | --- | --- | --- |
+| Taux d'épargne brute | 10 % ou plus | De 8 % à moins de 10 % | Moins de 8 % |
+| Désendettement | Moins de 10 ans, ou aucune dette | De 10 à 12 ans | Plus de 12 ans, ou aucune épargne |
+| Épargne nette positive | 3 années sur 3 | 2 années sur 3 | 0 ou 1 année |
+
+6 points : grand soleil. 4 ou 5 : éclaircies. 2 ou 3 : nuageux. 0 ou 1 : orage.
+
+Les seuils s'inspirent de repères d'usage cités par la [Banque des Territoires](https://www.banquedesterritoires.fr/ratios-danalyse-financiere-quels-usages-pour-les-collectivites-locales). Ce ne sont pas des limites légales, et le barème est un choix de ce projet. À chaque construction, `meta.json` indique la part de communes qui changent de météo quand un seuil bouge d'un point ou d'un an.
+
+## Villes jumelles
+
+Ce sont les 20 communes les plus proches selon la population (en logarithme, avec le poids le plus fort), la tranche de revenu et les caractères rural, montagnard et touristique. Les finances n'entrent pas dans ce choix. Une alerte s'affiche si la jumelle médiane est deux fois plus petite ou plus grande.
+
+## Contrôles avant publication
+
+- Les agrégats indispensables existent dans le fichier.
+- Recettes − dépenses = épargne brute, à 1 € près.
+- Une commune n'a qu'un montant par année et par agrégat. Les années en conflit sont écartées.
+- Au-delà de 1 % d'anomalies, la publication est bloquée.
+- Une commune sans trois années complètes affiche « données absentes », jamais zéro.
+
+## Limites
+
+- Une dette élevée peut financer un investissement utile : la météo ne juge pas les choix politiques.
+- Une vente exceptionnelle peut encore peser, même sur trois ans.
+- Une commune qui a confié ses services à l'intercommunalité se compare mal à une autre.
+- Le simulateur rejoue le passé. Il ne prévoit pas l'avenir.

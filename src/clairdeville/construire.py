@@ -1,0 +1,175 @@
+"""Des CSV bruts aux fichiers JSON du site, avec les contrôles qui autorisent la publication."""
+
+import json
+import shutil
+from collections import Counter, defaultdict
+from datetime import date
+from statistics import median
+
+import duckdb
+
+from .config import (
+    AGREGATS,
+    BRUT,
+    FACULTATIFS,
+    INDISPENSABLES,
+    SEUILS,
+    SITE_DATA,
+    SOURCE,
+    SQL,
+    TOLERANCE_ANOMALIES,
+)
+from .jumelles import comparaison_fragile, trouver
+from .verdict import METEOS, meteo, phrases, points, signaux
+
+
+class ControleEchoue(RuntimeError):
+    """Les données ne sont pas assez sûres pour être publiées."""
+
+
+def charger() -> tuple[list[dict], dict]:
+    fichiers = sorted(str(p) for p in BRUT.glob("*.csv"))
+    if not fichiers:
+        raise ControleEchoue("Aucun CSV dans data/raw : lance d'abord « clair telecharger » ou « clair demo ».")
+    pivot = ",\n    ".join(
+        "max(montant) FILTER (agregat = '{}') AS \"{}\"".format(nom.replace("'", "''"), court)
+        for court, nom in AGREGATS.items()
+    )
+    con = duckdb.connect()
+    con.execute(SQL.read_text(encoding="utf-8").replace("{fichiers}", str(fichiers)).replace("{pivot}", pivot))
+
+    presents = {r[0] for r in con.execute("SELECT DISTINCT agregat FROM brut").fetchall()}
+    absents = [n for n in INDISPENSABLES.values() if n not in presents]
+    if absents:
+        raise ControleEchoue(f"Agrégats introuvables : {absents}. Agrégats présents : {sorted(presents)}")
+
+    curseur = con.execute("SELECT * FROM comptes ORDER BY code, annee")
+    colonnes = [d[0] for d in curseur.description]
+    lignes = [dict(zip(colonnes, r)) for r in curseur.fetchall()]
+    compter = lambda t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+    controle = {
+        "lignes": len(lignes),
+        "doublons": compter("(SELECT DISTINCT code, annee FROM doublons)"),
+        "ecarts": compter("ecarts"),
+        "facultatifs_absents": [n for n in FACULTATIFS.values() if n not in presents],
+    }
+    verifier(controle)
+    return lignes, controle
+
+
+def verifier(controle: dict) -> None:
+    if not controle["lignes"]:
+        raise ControleEchoue("Aucune ligne exploitable.")
+    for nom in ("doublons", "ecarts"):
+        part = controle[nom] / controle["lignes"]
+        if part > TOLERANCE_ANOMALIES:
+            raise ControleEchoue(f"{controle[nom]} {nom} ({part:.1%} des lignes) : publication bloquée.")
+
+
+def rapport(a, b):
+    return a / b if a is not None and b else None
+
+
+def indicateurs(annees: list[dict], s: dict) -> dict:
+    der, cinq = annees[-1], annees[-5:]
+    equipements = [rapport(a["eq"], a["pop"]) for a in cinq]
+    equipements = [e for e in equipements if e is not None]
+    rigide = None if der["per"] is None or der["int"] is None else rapport(der["per"] + der["int"], der["rec"])
+    return {
+        "taux": s["taux"], "ans": s["ans"], "dette_hab": rapport(der["det"], der["pop"]),
+        "equip_hab": sum(equipements) / len(equipements) if equipements else None, "rigidite": rigide,
+    }
+
+
+def analyser(lignes: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """Sépare les communes analysées de celles dont les trois derniers comptes sont incomplets."""
+    derniere = max(x["annee"] for x in lignes)
+    par_commune = defaultdict(list)
+    for x in lignes:
+        par_commune[x["code"]].append(x)
+    analysees, absentes = [], []
+    for annees in par_commune.values():
+        trois = [a for a in annees if a["annee"] > derniere - 3]
+        complet = len(trois) == 3 and trois[-1]["pop"] and all(
+            a[k] is not None for a in trois for k in INDISPENSABLES)
+        if not complet:
+            absentes.append(annees[-1])
+            continue
+        s = signaux([a["rec"] for a in trois], [a["eb"] for a in trois], [a["en"] for a in trois], trois[-1]["det"])
+        p = points(s)
+        analysees.append(trois[-1] | {
+            "annees": annees, "signaux": s, "points": p, "meteo": meteo(p),
+            "ind": indicateurs(annees, s),
+        })
+    return analysees, absentes, derniere
+
+
+def sensibilite(communes: list[dict]) -> dict:
+    """Part des communes dont la météo change quand un seul seuil bouge."""
+    variantes = {"taux_haut": .01, "taux_bas": .01, "ans_bas": 1, "ans_haut": 1}
+    resultat = {}
+    for cle, pas in variantes.items():
+        for signe in (-1, 1):
+            seuils = SEUILS | {cle: SEUILS[cle] + signe * pas}
+            n = sum(meteo(points(c["signaux"], seuils)) != c["meteo"] for c in communes)
+            resultat[f"{cle}{'+' if signe > 0 else '-'}"] = round(n / len(communes), 4)
+    return resultat
+
+
+def arrondi(x, n=4):
+    return None if x is None else round(x, n)
+
+
+def fiche(c: dict, voisines: list[dict]) -> dict:
+    mediane = {}
+    for cle in c["ind"]:
+        # Sans épargne, le délai est infini : on le garde dans la médiane plutôt que de l'oublier.
+        valeurs = [float("inf") if cle == "ans" and v["ind"][cle] is None else v["ind"][cle] for v in voisines]
+        valeurs = [v for v in valeurs if v is not None]
+        m = median(valeurs) if valeurs else None
+        mediane[cle] = None if m == float("inf") else arrondi(m)
+    return {
+        "nom": c["nom"], "pop": c["pop"], "epci": c["epci"],
+        "annees": [a["annee"] for a in c["annees"]],
+        "series": {k: [None if a[k] is None else round(a[k]) for a in c["annees"]] for k in AGREGATS},
+        "points": c["points"], "meteo": c["meteo"], "phrases": phrases(c["signaux"]),
+        "ind": {k: arrondi(v) for k, v in c["ind"].items()}, "mediane": mediane,
+        "jumelles": [[v["code"], v["nom"], v["dep_code"], v["pop"], v["meteo"], arrondi(v["ind"]["taux"])]
+                     for v in voisines],
+        "fragile": comparaison_fragile(c, voisines),
+    }
+
+
+def ecrire(chemin, contenu) -> None:
+    chemin.write_text(json.dumps(contenu, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+                      encoding="utf-8")
+
+
+def construire() -> dict:
+    lignes, controle = charger()
+    communes, absentes, derniere = analyser(lignes)
+    if not communes:
+        raise ControleEchoue("Aucune commune n'a trois années complètes.")
+    voisins = trouver(communes)
+
+    departements = defaultdict(dict)
+    for c, positions in zip(communes, voisins):
+        departements[c["dep_code"]][c["code"]] = fiche(c, [communes[j] for j in positions])
+    for c in absentes:
+        departements[c["dep_code"]][c["code"]] = {"nom": c["nom"], "absente": True}
+
+    if SITE_DATA.exists():
+        shutil.rmtree(SITE_DATA)
+    SITE_DATA.mkdir(parents=True)
+    for dep, contenu in departements.items():
+        ecrire(SITE_DATA / f"{dep}.json", contenu)
+    ecrire(SITE_DATA / "index.json",
+           [[c["code"], c["nom"], c["dep_code"], c["pop"] or 0] for c in communes + absentes])
+    meta = {
+        "demo": (BRUT / "DEMO").exists(), "annee": derniere, "construit_le": date.today().isoformat(),
+        "communes": len(communes), "absentes": len(absentes), "source": SOURCE, "seuils": SEUILS,
+        "repartition": {m: Counter(c["meteo"] for c in communes)[m] for m in METEOS},
+        "sensibilite": sensibilite(communes), "controle": controle,
+    }
+    ecrire(SITE_DATA / "meta.json", meta)
+    return meta
