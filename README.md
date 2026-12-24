@@ -1,5 +1,7 @@
 # Clair de Ville
 
+**[Ouvrir le site](https://pa-techworks.github.io/clair-de-ville/)**
+
 **Le vrai bilan de ta ville, en clair.** On tape le nom d'une commune : le site donne sa météo financière, trois phrases simples et les calculs qui la justifient.
 
 ![Fiche d'une commune fictive](docs/apercu.png)
@@ -48,7 +50,7 @@ Le site se met ensuite à jour chaque mois. GitHub suspend cette tâche après 6
 
 ## À faire
 
-- [ ] Première publication avec les données réelles
+- [x] Première publication avec les données réelles
 - [ ] [Contrôle de 10 communes par leur balance](docs/controle-balances.md)
 - [ ] Test de lecture avec cinq personnes
 - [ ] Comptes de l'intercommunalité

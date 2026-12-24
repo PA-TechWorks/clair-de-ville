@@ -35,7 +35,7 @@ Ce sont les 20 communes les plus proches selon la population (en logarithme, ave
 
 - Les agrégats indispensables existent dans le fichier.
 - Recettes − dépenses = épargne brute, à 1 € près.
-- Une commune n'a qu'un montant par année et par agrégat. Les années en conflit sont écartées.
+- Pour une commune issue d'une fusion, les comptes des anciennes communes sont additionnés, si leur population totale est proche de la population actuelle (entre 75 % et 133 %). Sinon, l'année est écartée et comptée comme anomalie.
 - Au moins 30 000 communes sont analysables, sinon le fichier est jugé tronqué.
 - Une année trop incomplète (moins de 90 % des communes) est ignorée.
 - Au-delà de 1 % d'anomalies, la publication est bloquée.

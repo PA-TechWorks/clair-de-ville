@@ -54,6 +54,27 @@ def test_doublons_contradictoires(dossier):
         construire.construire()
 
 
+def test_communes_fusionnees_additionnees(dossier):
+    """Avant la fusion, une commune apparaît en deux morceaux : 40 % et 60 %."""
+    def couper(t):
+        sortie = []
+        for x in t:
+            if x["com_code"] != "98000":
+                sortie.append(x)
+                continue
+            m, p = float(x["montant"]), int(x["ptot"])
+            sortie.append(x | {"montant": str(m * .4), "ptot": str(int(p * .4))})
+            sortie.append(x | {"montant": str(m * .6), "ptot": str(p - int(p * .4))})
+        return sortie
+    construire.construire()
+    avant = json.loads((dossier / "site" / "98.json").read_text())["98000"]
+    modifier(dossier, 2023, couper)
+    meta = construire.construire()
+    apres = json.loads((dossier / "site" / "98.json").read_text())["98000"]
+    assert meta["controle"]["fusions"] == 1 and meta["controle"]["doublons"] == 0
+    assert apres["fusion"] == 2023 and apres["series"] == avant["series"] and apres["points"] == avant["points"]
+
+
 def test_agregat_renomme(dossier):
     for annee in demo.ANNEES:
         modifier(dossier, annee, lambda t: [x for x in t if x["agregat"] != "Encours de dette"])

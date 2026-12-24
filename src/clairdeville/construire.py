@@ -34,7 +34,7 @@ def charger() -> tuple[list[dict], dict]:
     if not fichiers:
         raise ControleEchoue("Aucun CSV dans data/raw : lance d'abord « clair telecharger » ou « clair demo ».")
     pivot = ",\n    ".join(
-        "max(montant) FILTER (agregat = '{}') AS \"{}\"".format(nom.replace("'", "''"), court)
+        "sum(montant) FILTER (agregat = '{}') AS \"{}\"".format(nom.replace("'", "''"), court)
         for court, nom in AGREGATS.items()
     )
     con = duckdb.connect()
@@ -51,21 +51,11 @@ def charger() -> tuple[list[dict], dict]:
     compter = lambda t: con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
     controle = {
         "lignes": len(lignes),
-        "doublons": compter("(SELECT DISTINCT code, annee FROM doublons)"),
+        "doublons": compter("doublons"),
         "ecarts": compter("ecarts"),
+        "fusions": compter("(SELECT DISTINCT code FROM comptes WHERE morceaux > 1)"),
         "facultatifs_absents": [n for n in FACULTATIFS.values() if n not in presents],
     }
-    # Pour comprendre d'où viennent les doublons : quelques cas, avec tout ce qui les distingue.
-    exemples = con.execute("""
-        SELECT b.code, b.nom, b.annee, b.dep_code, b.epci, b.tranche_pop, b.tranche_rev, b.pop, b.montant
-        FROM brut b JOIN doublons d USING (code, annee, agregat)
-        WHERE b.agregat = 'Recettes de fonctionnement'
-        ORDER BY hash(b.code), b.code, b.annee, b.montant LIMIT 16""").fetchall()
-    par_annee = con.execute(
-        "SELECT annee, count(DISTINCT code) FROM doublons GROUP BY annee ORDER BY annee").fetchall()
-    print("Doublons par année :", par_annee)
-    for exemple in exemples:
-        print("  ", exemple)
     verifier(controle)
     return lignes, controle
 
@@ -151,6 +141,7 @@ def fiche(c: dict, voisines: list[dict]) -> dict:
         "ind": {k: arrondi(v) for k, v in c["ind"].items()}, "mediane": mediane,
         "jumelles": [[v["code"], v["nom"], v["dep_code"], v["pop"], v["meteo"], arrondi(v["ind"]["taux"])]
                      for v in voisines],
+        "fusion": max((a["annee"] for a in c["annees"] if a["morceaux"] > 1), default=None),
         "fragile": comparaison_fragile(c, voisines),
     }
 

@@ -172,6 +172,7 @@ function expert(c) {
       <li>Épargne nette positive : 2 points pour trois années sur trois, 1 point pour deux.</li>
       <li>6 points : grand soleil. 4 ou 5 : éclaircies. 2 ou 3 : nuageux. 0 ou 1 : orage.</li></ul>
       <p>Ces seuils s'inspirent d'usages courants. Ce ne sont pas des limites légales.</p></details>
+    ${c.fusion ? `<p class="note">Commune issue d'une fusion : jusqu'en ${c.fusion}, les comptes des anciennes communes sont additionnés.</p>` : ""}
     <p class="note">Budget principal seul. Une partie des services peut être assurée par l'intercommunalité${c.epci ? ` (${echappe(c.epci)})` : ""} et n'apparaît pas ici.</p></section>`;
 }
 

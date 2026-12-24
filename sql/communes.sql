@@ -20,23 +20,32 @@ SELECT DISTINCT
 FROM read_csv({fichiers}, delim = ';', header = true, all_varchar = true, union_by_name = true)
 WHERE type_de_budget = 'Budget principal';
 
--- Une même commune ne doit avoir qu'un montant par année et par agrégat.
-CREATE OR REPLACE TABLE doublons AS
-SELECT code, annee, agregat, count(*) AS n
-FROM brut GROUP BY ALL HAVING count(*) > 1;
-
-CREATE OR REPLACE TABLE comptes AS
+-- Après une fusion, l'OFGL garde les anciens comptes séparés sous le code de la commune nouvelle :
+-- on les additionne pour retrouver le même territoire d'une année à l'autre.
+CREATE OR REPLACE TABLE sommes AS
 SELECT
     code, annee,
     any_value(nom) AS nom, any_value(dep_code) AS dep_code, any_value(dep_nom) AS dep_nom,
     any_value(epci) AS epci, any_value(tranche_pop) AS tranche_pop,
     any_value(tranche_rev) AS tranche_rev, any_value(rural) AS rural,
     any_value(montagne) AS montagne, any_value(touristique) AS touristique,
-    any_value(pop) AS pop,
+    CAST(sum(pop) FILTER (agregat = 'Recettes de fonctionnement') AS INTEGER) AS pop,
+    count(*) FILTER (agregat = 'Recettes de fonctionnement') AS morceaux,
     {pivot}
 FROM brut
-WHERE (code, annee) NOT IN (SELECT (code, annee) FROM doublons)
 GROUP BY code, annee;
+
+-- Une vraie fusion redonne à peu près la population actuelle. Sinon, c'est un doublon : on l'écarte.
+CREATE OR REPLACE TABLE doublons AS
+SELECT s.code, s.annee
+FROM sommes s
+JOIN (SELECT code, arg_max(pop, annee) FILTER (morceaux = 1) AS reference FROM sommes GROUP BY code) r
+    USING (code)
+WHERE s.morceaux > 1
+  AND (r.reference IS NULL OR s.pop IS NULL OR s.pop NOT BETWEEN 0.75 * r.reference AND 1.33 * r.reference);
+
+CREATE OR REPLACE TABLE comptes AS
+SELECT * FROM sommes WHERE (code, annee) NOT IN (SELECT (code, annee) FROM doublons);
 
 -- Contrôle comptable : recettes - dépenses = épargne brute, à 1 euro près.
 CREATE OR REPLACE TABLE ecarts AS
