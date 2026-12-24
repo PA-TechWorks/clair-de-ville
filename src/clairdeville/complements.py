@@ -71,7 +71,8 @@ def ouvrir(chemin: Path):
     con = duckdb.connect()
     nom = str(chemin).replace("'", "''")
     lecture = f"read_parquet('{nom}')" if chemin.suffix == ".parquet" else \
-        f"read_csv('{nom}', header = true, all_varchar = true, delim = '{separateur(chemin)}')"
+        f"read_csv('{nom}', header = true, all_varchar = true, delim = '{separateur(chemin)}', " \
+        "quote = '\"', escape = '\"')"
     con.execute(f"CREATE VIEW t AS SELECT * FROM {lecture}")
     return con, {r[0] for r in con.execute("DESCRIBE t").fetchall()}
 

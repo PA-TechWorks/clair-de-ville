@@ -63,3 +63,11 @@ def test_les_complements_arrivent_dans_les_fiches(site):
     assert all(c["plus"]["interco"]["nom"].startswith("Communauté fictive") for c in fiches)
     assert any(c["plus"]["marches"] for c in fiches) and all(.1 < c["ind"]["tfb"] < .9 for c in fiches)
     assert len(json.loads((site / "index.json").read_text())[0]) == 5
+
+
+def test_guillemets_apparus_tard_dans_le_fichier(tmp_path):
+    """Le vrai fichier DVF n'a de guillemets qu'après 90 000 lignes : il faut les annoncer au lecteur."""
+    entete = "code_geo,libelle_geo,echelle_geo,nb_ventes_whole_apt_maison,med_prix_m2_whole_apt_maison\n"
+    corps = "".join(f"s{i},Section,section,1,1\n" for i in range(60_000))
+    f = ecrire(tmp_path / "p.csv", entete + corps + '01001,"Bourg, le Grand",commune,50,2000\n')
+    assert lire_prix(f) == {"01001": 2000}
