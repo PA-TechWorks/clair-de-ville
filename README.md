@@ -12,8 +12,9 @@
 
 - **Un verdict lisible.** De « grand soleil » à « orage », selon un [barème public](METHODE.md).
 - **Une comparaison juste.** Chaque commune est comparée à 20 villes jumelles, choisies sur leur profil et non sur leurs finances.
-- **Une carte.** Sept critères, un filtre par taille de commune, et un zoom sur les communes de chaque département.
+- **Une carte.** Neuf critères, un filtre par taille de commune, et un zoom sur les communes de chaque département.
 - **Un simulateur.** Nouvel emprunt, recettes en baisse, charges en hausse : la météo change en direct.
+- **Du contexte.** Prix des logements, taxe foncière, comptes de l'intercommunalité et derniers marchés publics.
 - **Des contrôles.** Si les comptes ne s'équilibrent pas, le site n'est pas publié.
 
 ## Essayer en deux minutes
@@ -43,6 +44,19 @@ CSV de l'OFGL → DuckDB (SQL) → contrôles → Python (verdict, jumelles) →
 | `outils/` | Fabrication des fonds de carte, à lancer seulement si le découpage change |
 | `tests/` | Seuils, cas limites, égalité entre Python et JavaScript |
 
+## Les sources
+
+| Source | Producteur | Rôle |
+| --- | --- | --- |
+| [Comptes des communes](https://www.data.gouv.fr/datasets/comptes-des-communes-2018-2025) | OFGL | Indispensable : tous les calculs |
+| [Comptes des intercommunalités](https://www.data.gouv.fr/datasets/comptes-consolides-des-groupements-a-fiscalite-propre-2012-2020) | OFGL | Épargne et dette de l'intercommunalité |
+| [Fiscalité locale des particuliers](https://www.data.gouv.fr/datasets/fiscalite-locale-des-particuliers) | DGFiP | Taux de taxe foncière |
+| [Statistiques DVF](https://www.data.gouv.fr/datasets/statistiques-dvf) | data.gouv.fr | Prix des logements |
+| [Commande publique (DECP)](https://www.data.gouv.fr/datasets/608c055b35eb4e6ee20eb325) | Colin Maudry | Derniers marchés |
+| [API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) | Etalab | Codes postaux, superficie, géolocalisation |
+
+Aucune clé n'est nécessaire. Seule la première source est obligatoire : si une autre tombe en panne, le site se publie sans elle et l'indique sur sa page Sources.
+
 ## Publier
 
 1. Dans **Settings > Pages**, choisir **GitHub Actions** comme source.
@@ -55,7 +69,6 @@ Le site se met ensuite à jour chaque mois. GitHub suspend cette tâche après 6
 - [x] Première publication avec les données réelles
 - [ ] [Contrôle de 10 communes par leur balance](docs/controle-balances.md)
 - [ ] Test de lecture avec cinq personnes
-- [ ] Comptes de l'intercommunalité
 
 ## Licences
 

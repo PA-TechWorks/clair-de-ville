@@ -1,9 +1,14 @@
 """Fabrique des communes FICTIVES au format exact de l'OFGL, pour la démo et les tests."""
 
 import csv
+import json
+import shutil
+from datetime import date, timedelta
 
+import duckdb
 import numpy as np
 
+from .complements import AGREGATS_GFP
 from .config import AGREGATS, BRUT, COLONNES
 
 ANNEES = range(2018, 2026)  # fixe, pour que les tests ne dépendent pas de la date
@@ -21,9 +26,10 @@ def noms(n: int, alea) -> list[str]:
 
 def fabriquer(n: int = 180, graine: int = 7) -> None:
     alea = np.random.default_rng(graine)
-    BRUT.mkdir(parents=True, exist_ok=True)
-    for ancien in BRUT.glob("*.csv"):
-        ancien.unlink()
+    if BRUT.exists():
+        shutil.rmtree(BRUT)
+    BRUT.mkdir(parents=True)
+    codes = []
     lignes: dict[int, list] = {a: [] for a in ANNEES}
 
     for i, nom in enumerate(noms(n, alea)):
@@ -38,6 +44,7 @@ def fabriquer(n: int = 180, graine: int = 7) -> None:
                  int(np.digitize(pop, [100, 200, 500, 2000, 3500, 5000, 10000, 20000, 50000])),
                  int(alea.integers(1, 6)), "Oui" if pop < 2000 else "Non",
                  "Oui" if alea.random() < 0.2 else "Non", "Oui" if alea.random() < 0.15 else "Non"]
+        codes.append(infos[0])
         if i == 0:
             dette = 0.0            # cas limite : aucune dette
         if i == 1:
@@ -68,5 +75,46 @@ def fabriquer(n: int = 180, graine: int = 7) -> None:
             w = csv.writer(f, delimiter=";")
             w.writerow(COLONNES)
             w.writerows(contenu)
+    complements(codes, alea)
     (BRUT / "DEMO").touch()
     print(f"{n} communes fictives créées")
+
+
+def ecrire_csv(chemin, entete, lignes, separateur):
+    with chemin.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, delimiter=separateur)
+        w.writerow(entete)
+        w.writerows(lignes)
+
+
+def complements(codes: list[str], alea) -> None:
+    """Les mêmes fichiers que les sources réelles, avec des valeurs inventées."""
+    dossier = BRUT / "complements"
+    dossier.mkdir()
+    sirens = {c: f"9{c}000" for c in codes}
+    epcis = [f"99900000{k}" for k in range(1, 7)]
+    (dossier / "geo.json").write_text(json.dumps([
+        {"code": c, "nom": "", "siren": sirens[c], "codesPostaux": [f"{c[:2]}{i // 10:02d}0"],
+         "surface": float(alea.uniform(300, 4000)), "codeEpci": epcis[i % 6]} for i, c in enumerate(codes)]))
+    ecrire_csv(dossier / "dvf.csv",
+               ["code_geo", "echelle_geo", "nb_ventes_whole_apt_maison", "med_prix_m2_whole_apt_maison"],
+               [[c, "commune", int(alea.integers(2, 400)), int(alea.normal(2200, 600))] for c in codes], ",")
+    ecrire_csv(dossier / "taxe.csv", ["exercice", "insee_com", "taux_global_tfb"],
+               [[a, c, round(float(alea.normal(42, 8)), 2)] for a in (2024, 2025) for c in codes], ";")
+    lignes = []
+    for k, siren in enumerate(epcis):
+        for a in ANNEES:
+            for court, montant in {"rec": 9e6, "eb": 9e5 + k * 2e5, "det": 5e6}.items():
+                lignes.append([a, siren, f"Communauté fictive {k + 1}", AGREGATS_GFP[court], montant, 20_000])
+    ecrire_csv(dossier / "interco.csv", ["exer", "siren", "epci_name", "agregat", "montant", "ptot"], lignes, ";")
+    con = duckdb.connect()
+    con.execute("CREATE TABLE m (uid VARCHAR, acheteur_id VARCHAR, objet VARCHAR, montant DOUBLE, "
+                "dateNotification DATE, donneesActuelles BOOLEAN)")
+    objets = ["Rénovation de l'école", "Entretien de la voirie", "Restauration scolaire", "Éclairage public"]
+    for i, c in enumerate(codes[::2]):
+        for j in range(i % 8):
+            jour = date.today() - timedelta(days=40 * j + 5)
+            con.execute("INSERT INTO m VALUES (?, ?, ?, ?, ?, true)",
+                        [f"{c}-{j}", sirens[c] + "00011", objets[j % 4], 40_000.0 + 9000 * j, jour])
+    cible = str(dossier / "decp.parquet").replace("'", "''")
+    con.execute(f"COPY m TO '{cible}' (FORMAT parquet)")

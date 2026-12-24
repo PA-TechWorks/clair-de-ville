@@ -9,6 +9,7 @@ from statistics import median
 import duckdb
 
 from .carte import carte
+from .complements import lire_tout
 from .config import (
     AGREGATS,
     ANNEE_COMPLETE,
@@ -120,6 +121,20 @@ def analyser(lignes: list[dict]) -> tuple[list[dict], list[dict], int]:
     return analysees, absentes, derniere
 
 
+def completer(communes: list[dict], donnees: dict) -> None:
+    """Ajoute à chaque commune ce que disent les sources complémentaires."""
+    for c in communes:
+        geo = donnees["geo"].get(c["code"], {})
+        taux, annee_taxe = donnees["taxe"].get(c["code"], (None, None))
+        c["ind"]["prix"] = donnees["prix"].get(c["code"])
+        c["ind"]["tfb"] = taux
+        c["cp"] = geo.get("cp", [])
+        c["plus"] = {
+            "km2": geo.get("km2"), "interco": donnees["interco"].get(geo.get("epci")),
+            "annee_taxe": annee_taxe, "marches": donnees["marches"].get(geo.get("siren")),
+        }
+
+
 def sensibilite(communes: list[dict]) -> dict:
     """Part des communes dont la météo change quand un seul seuil bouge."""
     variantes = {"taux_haut": .01, "taux_bas": .01, "ans_bas": 1, "ans_haut": 1}
@@ -153,7 +168,7 @@ def fiche(c: dict, voisines: list[dict]) -> dict:
         "jumelles": [[v["code"], v["nom"], v["dep_code"], v["pop"], v["meteo"], arrondi(v["ind"]["taux"])]
                      for v in voisines],
         "fusion": max((a["annee"] for a in c["annees"] if a["morceaux"] > 1), default=None),
-        "exceptionnels": c["exceptionnels"],
+        "exceptionnels": c["exceptionnels"], "plus": c["plus"],
         "fragile": comparaison_fragile(c, voisines),
     }
 
@@ -172,6 +187,8 @@ def construire() -> dict:
     if not demo and len(communes) < COMMUNES_MINIMUM:
         raise ControleEchoue(f"{len(communes)} communes analysables, moins de {COMMUNES_MINIMUM} : "
                              "le téléchargement est sans doute incomplet.")
+    donnees, sources = lire_tout(BRUT / "complements")
+    completer(communes, donnees)
     voisins = trouver(communes)
 
     departements = defaultdict(dict)
@@ -187,13 +204,14 @@ def construire() -> dict:
         ecrire(SITE_DATA / f"{dep}.json", contenu)
     ecrire(SITE_DATA / "carte.json", carte(communes))
     ecrire(SITE_DATA / "index.json",
-           [[c["code"], c["nom"], c["dep_code"], c["pop"] or 0] for c in communes + absentes])
+           [[c["code"], c["nom"], c["dep_code"], c["pop"] or 0, *donnees["geo"].get(c["code"], {}).get("cp", [])]
+            for c in communes + absentes])
     meta = {
         "demo": demo, "annee": derniere, "construit_le": date.today().isoformat(),
         "communes": len(communes), "absentes": len(absentes), "source": SOURCE, "seuils": SEUILS,
         "repartition": {m: Counter(c["meteo"] for c in communes)[m] for m in METEOS},
         "sensibilite": sensibilite(communes),
-        "corrigees": sum(c["meteo"] != c["sans_correction"] for c in communes), "controle": controle,
+        "corrigees": sum(c["meteo"] != c["sans_correction"] for c in communes), "controle": controle, "sources": sources,
     }
     ecrire(SITE_DATA / "meta.json", meta)
     return meta

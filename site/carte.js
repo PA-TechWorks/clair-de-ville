@@ -18,12 +18,18 @@ const CRITERES = {
   equip_hab: { nom: "Équipement par habitant", dep: "Équipement médian par habitant et par an", f: euros, aide: "Ce que la commune investit chaque année. Plus c'est clair, plus elle investit." },
   rigidite: { nom: "Poids du personnel et des intérêts", dep: "Part médiane des recettes", f: pct, aide: "Part des recettes déjà engagée. Plus c'est clair, moins la commune a de marge." },
   evolution: { nom: "Évolution de l'épargne", dep: "Évolution médiane du taux d'épargne", f: pts, aide: "Les trois dernières années comparées aux trois précédentes. Vert : l'épargne monte. Orange : elle baisse." },
+  prix: { nom: "Prix des logements", dep: "Prix médian au mètre carré", f: (x) => x === null ? "n. c." : `${nb(x)} €/m²`, aide: "Prix médian des ventes de maisons et d'appartements. Plus c'est clair, plus c'est cher. L'Alsace, la Moselle et Mayotte ne sont pas couvertes." },
+  tfb: { nom: "Taxe foncière", dep: "Taux médian de taxe foncière", f: pct, aide: "Taux voté par toutes les collectivités réunies, pas seulement la commune. Plus c'est clair, plus le taux est élevé." },
 };
 const TAILLES = { toutes: "Toutes les communes", village: "Moins de 500 habitants", bourg: "De 500 à 3 499 habitants", petite: "De 3 500 à 9 999 habitants", grandes: "10 000 habitants et plus" };
 const METEOS = ["orage", "nuageux", "eclaircies", "soleil"];
 
 let memoCarte, memoFrance;
-const chargerCarte = () => memoCarte ??= lire("carte").catch((e) => { memoCarte = null; throw e; });
+// Un critère dont la source était indisponible disparaît du menu.
+const chargerCarte = () => memoCarte ??= lire("carte").then((c) => {
+  Object.keys(CRITERES).filter((k) => !(k in c.france.toutes)).forEach((k) => delete CRITERES[k]);
+  return c;
+}).catch((e) => { memoCarte = null; throw e; });
 const lireGeo = async (nom) => { const r = await fetch(`geo/${nom}.json`); return r.ok ? r.json() : null; };
 const chargerFrance = () => memoFrance ??= lireGeo("france");
 

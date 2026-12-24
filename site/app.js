@@ -9,13 +9,13 @@ let meta, index, choix = -1, visibles = [], tour = 0;
 function suggerer() {
   const q = normal(champ.value.trim());
   visibles = !q ? [] : index
-    .filter((c) => c.cle.includes(q) || c[0].startsWith(q.toUpperCase()))
+    .filter((c) => /^\d/.test(q) ? c.slice(4).some((cp) => cp.startsWith(q)) || c[0].startsWith(q) : c.cle.includes(q))
     .sort((a, b) => (b.cle.startsWith(q) - a.cle.startsWith(q)) || b[3] - a[3])
     .slice(0, 8);
   choix = visibles.length ? 0 : -1;
   liste.innerHTML = visibles.map((c, i) =>
     `<li id="o${i}" role="option" aria-selected="${i === choix}" data-code="${echappe(c[0])}">${echappe(c[1])} <small>${echappe(c[2])}</small></li>`,
-  ).join("") || (q ? `<li class="vide">Aucune commune à ce nom.</li>` : "");
+  ).join("") || (q ? `<li class="vide">Aucune commune trouvée.</li>` : "");
   ouvrir(Boolean(q));
 }
 function ouvrir(oui) {
@@ -45,12 +45,69 @@ function accueil() {
   const exemples = ["soleil", "eclaircies", "nuageux", "orage"];
   page.innerHTML = `<div class="intro">
     <p>Les comptes des communes sont publics, mais difficiles à lire. Ici, chaque ville a sa météo financière, avec les calculs qui la justifient.</p>
-    <button type="button" id="hasard">Voir une commune au hasard</button></div>
+    <div class="boutons"><button type="button" id="ici">Trouver ma commune</button><button type="button" id="hasard">Voir une commune au hasard</button></div><p id="etat-ici" class="note" role="status"></p></div>
     <section class="ciel"><h2>Le ciel de ${meta.annee}</h2><ul>${exemples.map((m) => `<li>${icone(m)}<strong>${pct(meta.repartition[m] / meta.communes)}</strong>${NOMS[m]}</li>`).join("")}</ul>
     <p>Part des ${nb(meta.communes)} communes analysées.</p></section>
     <section id="apercu" class="apercu" hidden></section>`;
   if (!meta.demo) apercuCarte($("#apercu")).catch(() => {});
+  $("#ici").onclick = localiser;
   $("#hasard").onclick = () => aller(index[Math.floor(Math.random() * index.length)][0]);
+}
+
+/* La position ne part que vers l'API publique du découpage administratif, et seulement sur demande. */
+function localiser() {
+  const dire = (t) => { const e = $("#etat-ici"); if (e) e.textContent = t; };
+  if (!navigator.geolocation) return dire("Ton navigateur ne donne pas la position. Utilise la recherche.");
+  dire("Recherche de ta commune…");
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    try {
+      const r = await fetch(`https://geo.api.gouv.fr/communes?lat=${coords.latitude.toFixed(3)}&lon=${coords.longitude.toFixed(3)}&fields=code`);
+      const [c] = r.ok ? await r.json() : [];
+      // Paris, Lyon et Marseille peuvent répondre par arrondissement.
+      const code = c?.code.replace(/^751\d\d$/, "75056").replace(/^6938\d$/, "69123").replace(/^132\d\d$/, "13055");
+      if (index.some((x) => x[0] === code)) aller(code); else dire("Aucune commune française trouvée à cet endroit.");
+    } catch { dire("Le service de localisation ne répond pas. Utilise la recherche."); }
+  }, () => dire("Position non partagée. Utilise la recherche."), { timeout: 10000, maximumAge: 600000 });
+}
+
+/* Ce que disent les autres sources publiques */
+function contexte(c) {
+  const p = c.plus, faits = [];
+  if (p.km2) faits.push([`${nb(c.pop / p.km2)} hab./km²`, "Densité"]);
+  if (c.ind.prix) faits.push([`${nb(c.ind.prix)} €/m²`, `Prix médian des logements vendus${c.mediane.prix ? `, contre ${nb(c.mediane.prix)} € chez ses jumelles` : ""}`]);
+  if (c.ind.tfb) faits.push([pct(c.ind.tfb), `Taux de taxe foncière ${p.annee_taxe}, toutes collectivités réunies${c.mediane.tfb ? `, contre ${pct(c.mediane.tfb)} chez ses jumelles` : ""}`]);
+  return faits.length ? `<section><h2>Le contexte</h2><dl class="faits">${faits.map(([v, n]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl></section>` : "";
+}
+
+function interco(c) {
+  const i = c.plus.interco;
+  if (!i) return "";
+  return `<section><h2>Son intercommunalité</h2><p>${echappe(i.nom)} gère une partie des services : ses comptes complètent ceux de la commune.</p>
+    <div class="defile"><table><thead><tr><th scope="col">Indicateur</th><th scope="col">${echappe(c.nom)}</th><th scope="col">Intercommunalité</th></tr></thead><tbody>
+    ${[["Épargne brute, sur 3 ans", pct, "taux"], ["Délai pour rembourser la dette", ans, "ans"], ["Dette par habitant", euros, "dette_hab"]].map(([n, f, k]) => `<tr><th scope="row">${n}</th><td>${f(c.ind[k])}</td><td>${f(i[k])}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Intercommunalité : ${nb(i.pop)} habitants, budgets principaux et annexes réunis, ${i.annee - 2} à ${i.annee}. Commune : budget principal seul. Les deux ne s'additionnent pas.</p></section>`;
+}
+
+function marches(c) {
+  const m = c.plus.marches;
+  if (!m) return "";
+  const jour = (d) => new Date(`${d}T12:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  return `<section><h2>Ses derniers marchés publics</h2><ul class="marches">${m.derniers.map(([d, objet, montant]) => `<li><span>${echappe(objet)}<small>${jour(d)}</small></span><strong>${montant ? euros(montant) : "Montant non publié"}</strong></li>`).join("")}</ul>
+    <p class="note">${nb(m.n)} marché${m.n > 1 ? "s" : ""} publié${m.n > 1 ? "s" : ""} depuis ${m.depuis}. Montants maximaux déclarés par la commune, sans vérification. Les petits achats n'y figurent pas toujours.</p></section>`;
+}
+
+/* D'où viennent les chiffres */
+function pageSources() {
+  document.title = "Sources · Clair de Ville";
+  document.body.className = "carte";
+  const s = [{ nom: "Comptes des communes", producteur: "OFGL, d'après la DGFiP", page: meta.source, usage: "Tous les comptes, la météo et les comparaisons", ok: true, lignes: meta.communes }, ...meta.sources,
+    { nom: "Fonds de carte Admin Express", producteur: "IGN, via france-geojson", page: "https://github.com/gregoiredavid/france-geojson", usage: "Contours des communes et des départements, millésime 2018", ok: true }];
+  page.innerHTML = `<section class="tete"><h1>Les sources</h1><p>Uniquement des données publiques et ouvertes. Dernière mise à jour du site : ${new Date(meta.construit_le).toLocaleDateString("fr-FR")}.</p>
+    <ul class="sources">${s.map((x) => `<li><h2><a href="${echappe(x.page)}">${echappe(x.nom)}</a></h2><p>${echappe(x.usage)}.</p><p class="note">${echappe(x.producteur)}. ${x.ok ? (x.lignes ? `${nb(x.lignes)} lignes utilisées.` : "") : "Indisponible lors de la dernière mise à jour : les fiches n'affichent pas cette information."}</p></li>`).join("")}</ul>
+    <p>Le bouton « Trouver ma commune » envoie ta position arrondie à l'API publique geo.api.gouv.fr, seulement quand tu cliques. Le site ne la garde pas.</p>
+    <p><a href="https://github.com/PA-TechWorks/clair-de-ville/blob/main/METHODE.md">Lire la méthode complète</a></p></section>`;
+  scrollTo(0, 0);
+  page.focus({ preventScroll: true });
 }
 
 /* Fiche d'une commune */
@@ -151,7 +208,7 @@ function expert(c) {
       <p>Ces seuils s'inspirent d'usages courants. Ce ne sont pas des limites légales.</p></details>
     ${c.exceptionnels.length ? `<p class="note">Remboursement exceptionnel en ${c.exceptionnels.join(" et ")} : seule la part courante, au plus ${pct(s.remb_courant)} de la dette de l'année précédente, compte dans la note.</p>` : ""}
     ${c.fusion ? `<p class="note">Commune issue d'une fusion : jusqu'en ${c.fusion}, les comptes des anciennes communes sont additionnés.</p>` : ""}
-    <p class="note">Budget principal seul. Une partie des services peut être assurée par l'intercommunalité${c.epci ? ` (${echappe(c.epci)})` : ""} et n'apparaît pas ici.</p></section>`;
+    <p class="note">Budget principal seul. Une partie des services peut être assurée par l'intercommunalité${c.epci ? ` (${echappe(c.epci)})` : ""} et n'apparaît pas dans ces chiffres.</p></section>`;
 }
 
 async function commune(code, actuel) {
@@ -168,7 +225,7 @@ async function commune(code, actuel) {
       <h1>${echappe(c.nom)}</h1>
       <p class="titre">${NOMS[c.meteo]}</p>${c.phrases.map((p) => `<p>${echappe(p)}</p>`).join("")}
       <p class="note">${nb(c.pop)} habitants. Comptes de ${meta.annee - 2} à ${meta.annee}.</p>${code === "75056" ? `<p class="note">Paris est à la fois une commune et un département. Son budget couvre donc des missions que les autres villes n'ont pas : la comparaison a ses limites.</p>` : ""}</div></section>
-      ${centEuros(c.series)}${courbe(c)}${comparaison(c)}${simulateur()}${expert(c)}`;
+      ${centEuros(c.series)}${courbe(c)}${comparaison(c)}${contexte(c)}${interco(c)}${simulateur()}${marches(c)}${expert(c)}`;
     brancher(c);
   }
   scrollTo(0, 0);
@@ -181,6 +238,7 @@ async function router() {
   $("#nav-carte").toggleAttribute("aria-current", ["carte", "departement"].includes(page1));
   try {
     if (!page1) accueil();
+    else if (page1 === "sources") pageSources();
     else if (page1 === "carte") await pageCarte(page, meta, actuel, ...reste);
     else if (page1 === "departement") await pageDepartement(page, meta, actuel, ...reste);
     else await commune(page1, actuel);
@@ -193,8 +251,8 @@ try {
   index.forEach((c) => { c.cle = normal(c[1]); });
   $("#demo").hidden = !meta.demo;
   $("#pied").innerHTML = meta.demo
-    ? "Communes fictives, générées pour la démonstration."
-    : `Source : <a href="${meta.source}">OFGL, comptes des communes</a>, d'après la DGFiP. Fonds de carte : IGN, 2018. Licence Ouverte. Calculs du ${new Date(meta.construit_le).toLocaleDateString("fr-FR")}.`;
+    ? `Communes fictives, générées pour la démonstration. <a href="#/sources">Toutes les sources</a>`
+    : `Source : <a href="${meta.source}">OFGL, comptes des communes</a>, d'après la DGFiP. Fonds de carte : IGN, 2018. Licence Ouverte. Calculs du ${new Date(meta.construit_le).toLocaleDateString("fr-FR")}. <a href="#/sources">Toutes les sources</a>`;
   addEventListener("hashchange", router);
   router();
 } catch { erreur(); }

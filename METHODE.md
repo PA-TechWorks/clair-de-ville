@@ -38,6 +38,15 @@ Rembourser d'un coup un prêt relais fait plonger l'épargne nette, alors que la
 - **Par commune :** les couleurs reprennent les cinquièmes de toutes les communes de France. Elles se comparent donc d'un département à l'autre.
 - **Fonds de carte :** IGN Admin Express 2018, mis à jour avec les fusions connues du Code officiel géographique. Une commune rétablie depuis peut manquer sur la carte. Elle reste dans la liste.
 
+## Données de contexte
+
+Elles n'entrent jamais dans la météo.
+
+- **Prix des logements :** médiane des ventes de maisons et d'appartements, à partir de 10 ventes. L'Alsace, la Moselle et Mayotte ne sont pas dans la source.
+- **Taxe foncière :** taux global appliqué dans la commune. Il réunit la commune, l'intercommunalité, les syndicats et les taxes annexes. Il ne dit donc pas qui l'a augmenté.
+- **Intercommunalité :** comptes consolidés sur trois ans, budgets annexes compris. La commune est présentée sur son seul budget principal : les deux ne s'additionnent pas.
+- **Marchés publics :** déclarés par les acheteurs, avec des oublis et des erreurs de montant possibles. Aucun total n'est donc affiché. Le nom des entreprises n'est pas repris.
+
 ## Villes jumelles
 
 Ce sont les 20 communes les plus proches selon la population (en logarithme, avec le poids le plus fort), la tranche de revenu et les caractères rural, montagnard et touristique. Les finances n'entrent pas dans ce choix. Une alerte s'affiche si la jumelle médiane est deux fois plus petite ou plus grande.
