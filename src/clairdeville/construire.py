@@ -55,6 +55,17 @@ def charger() -> tuple[list[dict], dict]:
         "ecarts": compter("ecarts"),
         "facultatifs_absents": [n for n in FACULTATIFS.values() if n not in presents],
     }
+    # Pour comprendre d'où viennent les doublons : quelques cas, avec tout ce qui les distingue.
+    exemples = con.execute("""
+        SELECT b.code, b.nom, b.annee, b.dep_code, b.epci, b.tranche_pop, b.tranche_rev, b.pop, b.montant
+        FROM brut b JOIN doublons d USING (code, annee, agregat)
+        WHERE b.agregat = 'Recettes de fonctionnement'
+        ORDER BY hash(b.code), b.code, b.annee, b.montant LIMIT 16""").fetchall()
+    par_annee = con.execute(
+        "SELECT annee, count(DISTINCT code) FROM doublons GROUP BY annee ORDER BY annee").fetchall()
+    print("Doublons par année :", par_annee)
+    for exemple in exemples:
+        print("  ", exemple)
     verifier(controle)
     return lignes, controle
 
