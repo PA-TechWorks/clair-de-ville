@@ -12,6 +12,7 @@
 
 - **Un verdict lisible.** De « grand soleil » à « orage », selon un [barème public](METHODE.md).
 - **Une comparaison juste.** Chaque commune est comparée à 20 villes jumelles, choisies sur leur profil et non sur leurs finances.
+- **Une carte.** Sept critères, un filtre par taille de commune, et un zoom sur les communes de chaque département.
 - **Un simulateur.** Nouvel emprunt, recettes en baisse, charges en hausse : la météo change en direct.
 - **Des contrôles.** Si les comptes ne s'équilibrent pas, le site n'est pas publié.
 
@@ -38,7 +39,8 @@ CSV de l'OFGL → DuckDB (SQL) → contrôles → Python (verdict, jumelles) →
 | --- | --- |
 | `sql/` | Mise en forme et contrôle comptable |
 | `src/clairdeville/` | Téléchargement, verdict, villes jumelles, export |
-| `site/` | Le site, sans framework |
+| `site/` | Le site, sans framework ni bibliothèque |
+| `outils/` | Fabrication des fonds de carte, à lancer seulement si le découpage change |
 | `tests/` | Seuils, cas limites, égalité entre Python et JavaScript |
 
 ## Publier
@@ -57,4 +59,4 @@ Le site se met ensuite à jour chaque mois. GitHub suspend cette tâche après 6
 
 ## Licences
 
-Code sous licence MIT. Données de l'OFGL sous Licence Ouverte 2.0. Police Bricolage Grotesque sous SIL OFL 1.1.
+Code sous licence MIT. Données de l'OFGL et fonds de carte de l'IGN (via [france-geojson](https://github.com/gregoiredavid/france-geojson)) sous Licence Ouverte. Police Bricolage Grotesque sous SIL OFL 1.1.

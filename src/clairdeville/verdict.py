@@ -10,6 +10,21 @@ from .config import SEUILS
 METEOS = ["orage", "nuageux", "eclaircies", "soleil"]
 
 
+def nettes(eb, en, dettes_avant, part=SEUILS["remb_courant"]) -> list[float]:
+    """Épargne nette hors remboursements exceptionnels.
+
+    Rembourser d'un coup un prêt relais allège la dette : ce n'est pas un signe de faiblesse.
+    Le remboursement compté est donc plafonné à une part de la dette de l'année précédente.
+    """
+    sortie = []
+    for brute, nette, avant in zip(eb, en, dettes_avant):
+        remboursement = brute - nette
+        if avant is not None and avant > 0:
+            remboursement = min(remboursement, part * avant)
+        sortie.append(brute - remboursement)
+    return sortie
+
+
 def signaux(rec, eb, en, dette) -> dict:
     """rec, eb, en : trois dernières années. dette : encours de la dernière année."""
     total_rec, total_eb = sum(rec), sum(eb)
@@ -72,9 +87,9 @@ def phrases(s: dict) -> list[str]:
         deux = f"Il faudrait {_nombre(ans)} {unite} de cette épargne pour rembourser toute sa dette."
 
     trois = {
-        3: "Une fois ses emprunts remboursés, il lui est resté de l'argent chaque année depuis trois ans.",
-        2: "À surveiller : une année sur trois, il ne restait rien après le remboursement des emprunts.",
-        1: "Point faible : deux années sur trois, il ne restait rien après le remboursement des emprunts.",
-        0: "Point faible : depuis trois ans, il ne reste rien après le remboursement des emprunts.",
+        3: "Une fois ses remboursements courants payés, il lui est resté de l'argent chaque année depuis trois ans.",
+        2: "À surveiller : une année sur trois, il ne restait rien après les remboursements courants.",
+        1: "Point faible : deux années sur trois, il ne restait rien après les remboursements courants.",
+        0: "Point faible : depuis trois ans, il ne reste rien après les remboursements courants.",
     }[s["positives"]]
     return [un, deux, trois]

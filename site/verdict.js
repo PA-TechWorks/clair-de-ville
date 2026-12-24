@@ -2,6 +2,14 @@
 export const METEOS = ["orage", "nuageux", "eclaircies", "soleil"];
 const somme = (t) => t.reduce((a, b) => a + b, 0);
 
+// Hors remboursements exceptionnels : voir nettes() dans verdict.py.
+export function nettes(eb, en, dettesAvant, part) {
+  return eb.map((x, i) => {
+    const r = x - en[i], avant = dettesAvant[i];
+    return x - (avant > 0 ? Math.min(r, part * avant) : r);
+  });
+}
+
 export function signaux(rec, eb, en, dette) {
   const totalRec = somme(rec), totalEb = somme(eb), moyenne = totalEb / eb.length;
   return {
@@ -26,9 +34,11 @@ export function meteo(p) {
 
 // Rejoue les trois dernières années avec un emprunt, une baisse de recettes et une hausse de charges.
 // Hypothèses de l'emprunt : 20 ans, capital remboursé par parts égales, intérêts à 3,5 % la première année.
-export function simuler(series, { emprunt = 0, recettes = 0, charges = 0 }) {
+export function simuler({ series, annees }, seuils, { emprunt = 0, recettes = 0, charges = 0 }) {
   const fin = (k) => series[k].slice(-3);
-  const rec0 = fin("rec"), dep0 = fin("dep"), eb0 = fin("eb"), en0 = fin("en"), dette0 = series.det.at(-1);
+  const rec0 = fin("rec"), dep0 = fin("dep"), eb0 = fin("eb"), dette0 = series.det.at(-1);
+  const avant = annees.slice(-3).map((a) => series.det[annees.indexOf(a - 1)] ?? null);
+  const en0 = nettes(eb0, fin("en"), avant, seuils.remb_courant);
   const capital = emprunt * rec0[2];
   const rec = rec0.map((x) => x * (1 - recettes));
   const eb = rec0.map((x, i) => eb0[i] - x * recettes - dep0[i] * charges - capital * 0.035);

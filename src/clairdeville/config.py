@@ -37,7 +37,11 @@ FACULTATIFS = {
 AGREGATS = INDISPENSABLES | FACULTATIFS
 
 # Barème de la météo (voir METHODE.md). Le site relit ces valeurs dans meta.json.
-SEUILS = {"taux_haut": 0.10, "taux_bas": 0.08, "ans_bas": 10.0, "ans_haut": 12.0}
+SEUILS = {
+    "taux_haut": 0.10, "taux_bas": 0.08, "ans_bas": 10.0, "ans_haut": 12.0,
+    # Au-delà de cette part de la dette remboursée en un an, le surplus est jugé exceptionnel.
+    "remb_courant": 0.15,
+}
 
 NB_JUMELLES = 20
 TOLERANCE_ANOMALIES = 0.01  # au-delà de 1 % de lignes en anomalie, on ne publie pas

@@ -5,14 +5,15 @@
 - **Source :** [comptes des communes 2018-2025](https://www.data.gouv.fr/datasets/comptes-des-communes-2018-2025), calculés par l'OFGL à partir des balances de la DGFiP. Licence Ouverte 2.0.
 - **Périmètre :** budget principal seul. Les budgets annexes et l'intercommunalité ne sont pas comptés.
 
-## Cinq indicateurs
+## Six indicateurs
 
 | Indicateur | Calcul |
 | --- | --- |
 | Taux d'épargne brute | Épargne brute / recettes de fonctionnement, totaux sur 3 ans |
 | Désendettement | Dette de la dernière année / épargne brute annuelle moyenne sur 3 ans |
-| Épargne nette | Épargne brute − remboursements d'emprunts hors gestion active de la dette |
+| Épargne nette | Épargne brute − remboursements d'emprunts courants, hors gestion active de la dette |
 | Équipement par habitant | Dépenses d'équipement / population, moyenne sur 5 ans au plus |
+| Évolution de l'épargne | Taux d'épargne brute des 3 dernières années − celui des 3 précédentes, en points |
 | Rigidité | (Personnel + charges financières) / recettes de fonctionnement, dernière année |
 
 ## La météo
@@ -26,6 +27,16 @@
 6 points : grand soleil. 4 ou 5 : éclaircies. 2 ou 3 : nuageux. 0 ou 1 : orage.
 
 Les seuils s'inspirent de repères d'usage cités par la [Banque des Territoires](https://www.banquedesterritoires.fr/ratios-danalyse-financiere-quels-usages-pour-les-collectivites-locales). Ce ne sont pas des limites légales, et le barème est un choix de ce projet. À chaque construction, `meta.json` indique la part de communes qui changent de météo quand un seuil bouge d'un point ou d'un an.
+
+### Les remboursements exceptionnels
+
+Rembourser d'un coup un prêt relais fait plonger l'épargne nette, alors que la dette baisse. Pour ne pas pénaliser ce cas, le remboursement compté chaque année est plafonné à 15 % de la dette de l'année précédente. Ce taux correspond à une dette remboursée en un peu moins de sept ans. C'est un choix du projet. `meta.json` indique combien de communes changent de météo grâce à cette règle (`corrigees`), et chaque fiche concernée le signale.
+
+## La carte
+
+- **Par département :** la valeur affichée est la médiane des communes. Chaque commune compte autant, quelle que soit sa taille : le filtre par taille permet de comparer ce qui est comparable. En dessous de 5 communes, aucune valeur n'est affichée.
+- **Par commune :** les couleurs reprennent les cinquièmes de toutes les communes de France. Elles se comparent donc d'un département à l'autre.
+- **Fonds de carte :** IGN Admin Express 2018, mis à jour avec les fusions connues du Code officiel géographique. Une commune rétablie depuis peut manquer sur la carte. Elle reste dans la liste.
 
 ## Villes jumelles
 

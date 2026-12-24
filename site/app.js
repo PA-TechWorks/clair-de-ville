@@ -1,40 +1,9 @@
 import { points, meteo, simuler } from "./verdict.js";
+import { $, NOMS, echappe, normal, nb, euros, pct, ans, lire, icone } from "./commun.js";
+import { pageCarte, pageDepartement, apercuCarte } from "./carte.js";
 
-const $ = (s, r = document) => r.querySelector(s);
 const page = $("#page"), champ = $("#champ"), liste = $("#liste");
-const NOMS = { soleil: "Grand soleil", eclaircies: "Éclaircies", nuageux: "Nuageux", orage: "Orage" };
-const echappe = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const normal = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-  .replace(/œ/g, "oe").replace(/[-'’]/g, " ").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte");
-const nb = (x, d = 0) => x.toLocaleString("fr-FR", { maximumFractionDigits: d });
-// Deux décimales si l'arrondi ferait croire qu'un seuil est atteint, comme dans verdict.py.
-const precis = (x) => {
-  const a = Math.round(x * 10) / 10;
-  if (![8, 10, 12].includes(a) || Math.abs(x - a) < 1e-9) return nb(a, 1);
-  return nb((x < a ? Math.floor(x * 100) : Math.ceil(x * 100)) / 100, 2);
-};
-const euros = (x) => x === null ? "n. c." : `${nb(x)} €`;
-const pct = (x) => x === null ? "n. c." : `${precis(x * 100)} %`;
-const ans = (x) => x === null ? "pas d'épargne" : x === 0 ? "aucune dette" : `${precis(x)} ${x < 2 ? "an" : "ans"}`;
-const lire = async (f) => {
-  const r = await fetch(`data/${f}.json`);
-  if (!r.ok) throw new Error(f);
-  return r.json();
-};
-
 let meta, index, choix = -1, visibles = [], tour = 0;
-
-function icone(m) {
-  const astre = `<circle cx="60" cy="50" r="${m === "soleil" ? 34 : 27}" fill="#f6e7a8"/>`;
-  const nuage = (x, y, c) => `<path transform="translate(${x} ${y})" fill="${c}" d="M22 44a16 16 0 0 1 1-32 22 22 0 0 1 41-3 18 18 0 0 1 6 35z"/>`;
-  const dessin = {
-    soleil: astre,
-    eclaircies: astre + nuage(28, 46, "#c9d3f2"),
-    nuageux: nuage(34, 14, "#7f8fc4") + nuage(8, 40, "#c9d3f2"),
-    orage: nuage(14, 14, "#7f8fc4") + `<path d="M62 60 44 88h14l-6 24 24-32H61l9-20z" fill="#f6e7a8"/>`,
-  }[m];
-  return `<svg class="icone" viewBox="0 0 120 116" aria-hidden="true">${dessin}</svg>`;
-}
 
 /* Recherche */
 function suggerer() {
@@ -78,7 +47,9 @@ function accueil() {
     <p>Les comptes des communes sont publics, mais difficiles à lire. Ici, chaque ville a sa météo financière, avec les calculs qui la justifient.</p>
     <button type="button" id="hasard">Voir une commune au hasard</button></div>
     <section class="ciel"><h2>Le ciel de ${meta.annee}</h2><ul>${exemples.map((m) => `<li>${icone(m)}<strong>${pct(meta.repartition[m] / meta.communes)}</strong>${NOMS[m]}</li>`).join("")}</ul>
-    <p>Part des ${nb(meta.communes)} communes analysées.</p></section>`;
+    <p>Part des ${nb(meta.communes)} communes analysées.</p></section>
+    <section id="apercu" class="apercu" hidden></section>`;
+  if (!meta.demo) apercuCarte($("#apercu")).catch(() => {});
   $("#hasard").onclick = () => aller(index[Math.floor(Math.random() * index.length)][0]);
 }
 
@@ -157,7 +128,7 @@ function brancher(c) {
   const calculer = () => {
     const h = Object.fromEntries(ids.map((i) => [i, +$(`#${i}`).value / 100]));
     ids.forEach((i) => { $(`#v-${i}`).textContent = `${nb(h[i] * 100, 1)} %`; });
-    const s = simuler(c.series, h), m = meteo(points(s, meta.seuils));
+    const s = simuler(c, meta.seuils, h), m = meteo(points(s, meta.seuils));
     $("#resultat").innerHTML = `${icone(m)}<p class="titre">${NOMS[m]}</p><p>Épargne : <strong>${pct(s.taux)}</strong><br>Dette : <strong>${ans(s.ans)}</strong></p>`;
   };
   ids.forEach((i) => $(`#${i}`).addEventListener("input", calculer));
@@ -175,24 +146,26 @@ function expert(c) {
     <details><summary>Comment la note est calculée</summary><ul>
       <li>Épargne brute sur recettes, sur trois ans : 2 points dès ${pct(s.taux_haut)}, 1 point dès ${pct(s.taux_bas)}.</li>
       <li>Dette divisée par l'épargne brute moyenne : 2 points sous ${s.ans_bas} ans, 1 point jusqu'à ${s.ans_haut} ans. Aucun point si l'épargne est nulle ou négative, même sans dette.</li>
-      <li>Épargne nette positive : 2 points pour trois années sur trois, 1 point pour deux.</li>
+      <li>Épargne nette positive, hors remboursements exceptionnels : 2 points pour trois années sur trois, 1 point pour deux.</li>
       <li>6 points : grand soleil. 4 ou 5 : éclaircies. 2 ou 3 : nuageux. 0 ou 1 : orage.</li></ul>
       <p>Ces seuils s'inspirent d'usages courants. Ce ne sont pas des limites légales.</p></details>
+    ${c.exceptionnels.length ? `<p class="note">Remboursement exceptionnel en ${c.exceptionnels.join(" et ")} : seule la part courante, au plus ${pct(s.remb_courant)} de la dette de l'année précédente, compte dans la note.</p>` : ""}
     ${c.fusion ? `<p class="note">Commune issue d'une fusion : jusqu'en ${c.fusion}, les comptes des anciennes communes sont additionnés.</p>` : ""}
     <p class="note">Budget principal seul. Une partie des services peut être assurée par l'intercommunalité${c.epci ? ` (${echappe(c.epci)})` : ""} et n'apparaît pas ici.</p></section>`;
 }
 
-async function commune(code) {
-  const moi = ++tour, ligne = index.find((c) => c[0] === code);
+async function commune(code, actuel) {
+  const ligne = index.find((c) => c[0] === code);
   document.body.className = "fiche";
   if (!ligne) { page.innerHTML = `<section><h1>Commune introuvable</h1><p>Vérifie le nom dans la recherche ci-dessus.</p></section>`; return; }
   const c = (await lire(ligne[2]))[code];
-  if (moi !== tour) return;
+  if (!actuel()) return;
   document.title = `${c.nom} · Clair de Ville`;
   if (c.absente) {
     page.innerHTML = `<section><h1>${echappe(c.nom)}</h1><p>Données absentes : les comptes des trois dernières années ne sont pas tous disponibles, donc aucun verdict n'est donné.</p></section>`;
   } else {
-    page.innerHTML = `<section class="verdict"><div class="halo">${icone(c.meteo)}</div><div><h1>${echappe(c.nom)}</h1>
+    page.innerHTML = `<section class="verdict"><div class="halo">${icone(c.meteo)}</div><div><p class="fil"><a href="#/departement/${echappe(ligne[2])}">Voir les communes du département ${echappe(ligne[2])}</a></p>
+      <h1>${echappe(c.nom)}</h1>
       <p class="titre">${NOMS[c.meteo]}</p>${c.phrases.map((p) => `<p>${echappe(p)}</p>`).join("")}
       <p class="note">${nb(c.pop)} habitants. Comptes de ${meta.annee - 2} à ${meta.annee}.</p>${code === "75056" ? `<p class="note">Paris est à la fois une commune et un département. Son budget couvre donc des missions que les autres villes n'ont pas : la comparaison a ses limites.</p>` : ""}</div></section>
       ${centEuros(c.series)}${courbe(c)}${comparaison(c)}${simulateur()}${expert(c)}`;
@@ -203,8 +176,15 @@ async function commune(code) {
 }
 
 async function router() {
-  const code = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
-  try { if (code) await commune(code); else { tour++; accueil(); } } catch { erreur(); }
+  const [page1, ...reste] = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
+  const moi = ++tour, actuel = () => moi === tour;
+  $("#nav-carte").toggleAttribute("aria-current", ["carte", "departement"].includes(page1));
+  try {
+    if (!page1) accueil();
+    else if (page1 === "carte") await pageCarte(page, meta, actuel, ...reste);
+    else if (page1 === "departement") await pageDepartement(page, meta, actuel, ...reste);
+    else await commune(page1, actuel);
+  } catch (e) { console.error(e); if (actuel()) erreur(); }
 }
 function erreur() { page.innerHTML = `<section><h1>Les comptes ne se chargent pas</h1><p>Vérifie ta connexion, puis recharge la page.</p></section>`; }
 
@@ -214,7 +194,7 @@ try {
   $("#demo").hidden = !meta.demo;
   $("#pied").innerHTML = meta.demo
     ? "Communes fictives, générées pour la démonstration."
-    : `Source : <a href="${meta.source}">OFGL, comptes des communes</a>, d'après la DGFiP. Licence Ouverte 2.0. Calculs du ${new Date(meta.construit_le).toLocaleDateString("fr-FR")}.`;
+    : `Source : <a href="${meta.source}">OFGL, comptes des communes</a>, d'après la DGFiP. Fonds de carte : IGN, 2018. Licence Ouverte. Calculs du ${new Date(meta.construit_le).toLocaleDateString("fr-FR")}.`;
   addEventListener("hashchange", router);
   router();
 } catch { erreur(); }

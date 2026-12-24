@@ -8,6 +8,7 @@ from statistics import median
 
 import duckdb
 
+from .carte import carte
 from .config import (
     AGREGATS,
     ANNEE_COMPLETE,
@@ -22,7 +23,7 @@ from .config import (
     TOLERANCE_ANOMALIES,
 )
 from .jumelles import comparaison_fragile, trouver
-from .verdict import METEOS, meteo, phrases, points, signaux
+from .verdict import METEOS, meteo, nettes, phrases, points, signaux
 
 
 class ControleEchoue(RuntimeError):
@@ -78,7 +79,12 @@ def indicateurs(annees: list[dict], s: dict) -> dict:
     equipements = [rapport(a["eq"], a["pop"]) for a in cinq]
     equipements = [e for e in equipements if e is not None]
     rigide = None if der["per"] is None or der["int"] is None else rapport(der["per"] + der["int"], der["rec"])
+    avant = [a for a in annees if der["annee"] - 6 < a["annee"] <= der["annee"] - 3]
+    taux_avant = None
+    if len(avant) == 3 and all(a["rec"] and a["eb"] is not None for a in avant):
+        taux_avant = sum(a["eb"] for a in avant) / sum(a["rec"] for a in avant)
     return {
+        "evolution": None if taux_avant is None or s["taux"] is None else s["taux"] - taux_avant,
         "taux": s["taux"], "ans": s["ans"], "dette_hab": rapport(der["det"], der["pop"]),
         "equip_hab": sum(equipements) / len(equipements) if equipements else None, "rigidite": rigide,
     }
@@ -100,11 +106,16 @@ def analyser(lignes: list[dict]) -> tuple[list[dict], list[dict], int]:
         if not complet:
             absentes.append(annees[-1])
             continue
-        s = signaux([a["rec"] for a in trois], [a["eb"] for a in trois], [a["en"] for a in trois], trois[-1]["det"])
+        dettes = {a["annee"]: a["det"] for a in annees}
+        eb, en = [a["eb"] for a in trois], [a["en"] for a in trois]
+        corrigees = nettes(eb, en, [dettes.get(a["annee"] - 1) for a in trois])
+        s = signaux([a["rec"] for a in trois], eb, corrigees, trois[-1]["det"])
+        sans_correction = meteo(points(s | {"positives": sum(x > 0 for x in en)}))
         p = points(s)
         analysees.append(trois[-1] | {
             "annees": annees, "signaux": s, "points": p, "meteo": meteo(p),
-            "ind": indicateurs(annees, s),
+            "ind": indicateurs(annees, s), "sans_correction": sans_correction,
+            "exceptionnels": [a["annee"] for a, x, y in zip(trois, en, corrigees) if y - x > 0.01],
         })
     return analysees, absentes, derniere
 
@@ -142,6 +153,7 @@ def fiche(c: dict, voisines: list[dict]) -> dict:
         "jumelles": [[v["code"], v["nom"], v["dep_code"], v["pop"], v["meteo"], arrondi(v["ind"]["taux"])]
                      for v in voisines],
         "fusion": max((a["annee"] for a in c["annees"] if a["morceaux"] > 1), default=None),
+        "exceptionnels": c["exceptionnels"],
         "fragile": comparaison_fragile(c, voisines),
     }
 
@@ -173,13 +185,15 @@ def construire() -> dict:
     SITE_DATA.mkdir(parents=True)
     for dep, contenu in departements.items():
         ecrire(SITE_DATA / f"{dep}.json", contenu)
+    ecrire(SITE_DATA / "carte.json", carte(communes))
     ecrire(SITE_DATA / "index.json",
            [[c["code"], c["nom"], c["dep_code"], c["pop"] or 0] for c in communes + absentes])
     meta = {
         "demo": demo, "annee": derniere, "construit_le": date.today().isoformat(),
         "communes": len(communes), "absentes": len(absentes), "source": SOURCE, "seuils": SEUILS,
         "repartition": {m: Counter(c["meteo"] for c in communes)[m] for m in METEOS},
-        "sensibilite": sensibilite(communes), "controle": controle,
+        "sensibilite": sensibilite(communes),
+        "corrigees": sum(c["meteo"] != c["sans_correction"] for c in communes), "controle": controle,
     }
     ecrire(SITE_DATA / "meta.json", meta)
     return meta

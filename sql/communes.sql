@@ -6,7 +6,8 @@ SELECT DISTINCT
     CAST(left(exer, 4) AS INTEGER)                    AS annee,
     com_code                                          AS code,
     com_name                                          AS nom,
-    dep_code                                          AS dep_code,
+    -- Le département se déduit du code Insee : même notation que les fonds de carte (2A, 971).
+    CASE WHEN com_code LIKE '97%' THEN left(com_code, 3) ELSE left(com_code, 2) END AS dep_code,
     dep_name                                          AS dep_nom,
     epci_name                                         AS epci,
     TRY_CAST(regexp_extract(tranche_population, '\d+') AS INTEGER) AS tranche_pop,

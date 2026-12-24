@@ -31,6 +31,7 @@ button { font: inherit; font-weight: 600; padding: .65rem 1.2rem; border: 1px so
 button:hover { background: var(--lune); color: var(--nuit); }
 
 /* Accueil : la recherche est la lune */
+.accueil header nav { justify-content: center; }
 .accueil header { flex-direction: column; justify-content: center; gap: 0; padding: 2rem 0 0; }
 .accueil #recherche { width: min(100%, 31rem); aspect-ratio: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 12%; margin-top: 1.5rem; border-radius: 50%; background: var(--lune); color: var(--nuit); box-shadow: 0 0 110px #f6e7a855; text-align: center; }
 .accueil #recherche label { position: static; width: auto; height: auto; clip-path: none; overflow: visible; font-size: clamp(2rem, 8vw, 3.5rem); font-weight: 700; line-height: 1; letter-spacing: -.03em; margin-bottom: 1.4rem; text-wrap: balance; }
@@ -65,11 +66,38 @@ summary { cursor: pointer; color: var(--lune); padding: .8rem 0; }
 input[type=range] { width: 100%; height: 2rem; margin-bottom: 1rem; accent-color: var(--lune); }
 #resultat { background: var(--nuit2); border-radius: 1rem; padding: 1.5rem; } #resultat .titre { font-size: 1.6rem; font-weight: 650; margin: 1rem 0 .3rem; } #resultat p { margin: 0; }
 footer { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--trait); }
+
+/* Cartes */
+nav { display: flex; align-items: baseline; gap: 1.75rem; } nav a:not(.marque) { text-decoration: none; white-space: nowrap; }
+nav a:not(.marque):hover, nav [aria-current] { text-decoration: underline !important; }
+.fil { margin: 0 0 .75rem; font-size: 1rem; }
+.tete { border: 0; padding-top: 1.75rem; }
+.filtres { display: flex; flex-wrap: wrap; gap: 1rem 1.25rem; align-items: end; margin-bottom: 1rem; }
+.filtres label { display: grid; gap: .3rem; font-size: 1rem; color: var(--doux); flex: 1 1 14rem; max-width: 22rem; }
+.filtres select, .filtres input { font: inherit; font-size: 1.05rem; padding: .6rem .8rem; border: 1px solid var(--trait); border-radius: .6rem; background: var(--nuit2); color: var(--texte); width: 100%; }
+.cadre { position: relative; margin: 1rem 0; } .cadre svg { display: block; width: 100%; max-height: 74vh; }
+.cadre path, .mini path { stroke: var(--nuit); stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.cadre path { cursor: pointer; } .commune path { stroke-width: .6px; } .cadre path.actif { stroke: #fff; stroke-width: 2px; }
+.mini text { display: none; }
+.cadre text { fill: var(--doux); font-size: 17px; }
+.bulle { position: absolute; left: 0; top: 0; z-index: 1; display: grid; gap: .1rem; width: max-content; max-width: min(19rem, 80vw); padding: .7rem .95rem; background: #fff; color: var(--nuit); border-radius: .6rem; box-shadow: 0 8px 24px #0008; font-size: 1rem; line-height: 1.4; pointer-events: none; }
+.bulle strong { font-size: 1.1rem; }
+.bulle.tactile { position: fixed; inset: auto 1rem 1rem; width: auto; max-width: none; pointer-events: auto; } .bulle a { color: var(--nuit); font-weight: 650; padding: .5rem 0 .2rem; }
+.legende { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: 0; margin: 0 0 .5rem; list-style: none; font-size: 1rem; }
+.legende li { display: flex; align-items: center; gap: .5rem; } .legende i { width: 1.4rem; height: 1rem; border-radius: .2rem; box-shadow: inset 0 0 0 1px var(--trait); }
+.rang { columns: 19rem; column-gap: 3rem; padding: 0; margin: 1.25rem 0; list-style: none; counter-reset: rang; }
+.rang li { display: flex; align-items: baseline; gap: .6rem; break-inside: avoid; padding: .4rem 0; border-bottom: 1px solid var(--trait); }
+.rang span { margin-left: auto; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; } .rang small { color: var(--doux); white-space: nowrap; }
+.bouton { display: inline-block; font-weight: 600; padding: .65rem 1.2rem; border-radius: .7rem; background: var(--lune); color: var(--nuit); text-decoration: none; }
+.apercu { display: grid; grid-template-columns: 1fr 1.4fr; gap: 3rem; align-items: center; }
+
 @media (max-width: 44rem) {
   body.fiche header { flex-direction: column; align-items: stretch; gap: .75rem; }
   .verdict, .deux { grid-template-columns: 1fr; gap: 1rem; }
   .halo { width: 9rem; } .halo .icone { width: 7rem; }
   .points text { font-size: 21px; } .points .val { font-size: 25px; }
   .courbe text { font-size: 21px; } .courbe .val { font-size: 25px; } .courbe .impair { display: none; }
+  .apercu { grid-template-columns: 1fr; gap: 1.5rem; } .fiche nav, .carte nav { justify-content: space-between; } .carte header { flex-direction: column; align-items: stretch; gap: .75rem; }
+  .cadre text { font-size: 22px; }
   .chiffres th:first-child { min-width: 9rem; } #recherche { width: 100%; }
 }

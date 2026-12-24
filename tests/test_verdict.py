@@ -1,6 +1,6 @@
 import pytest
 
-from clairdeville.verdict import meteo, phrases, points, signaux
+from clairdeville.verdict import meteo, nettes, phrases, points, signaux
 
 
 @pytest.mark.parametrize("taux, attendu", [(.10, 2), (.0999, 1), (.08, 1), (.0799, 0), (-.05, 0), (None, 0)])
@@ -43,3 +43,13 @@ def test_sans_dette_mais_en_deficit_n_est_pas_rassurant():
 def test_le_texte_ne_contredit_pas_le_seuil():
     s = signaux([1000] * 3, [99.7] * 3, [1] * 3, 0)
     assert points(s)[0] == 1 and "garde 9,97 " in phrases(s)[0]
+
+
+def test_remboursement_exceptionnel_ne_penalise_pas():
+    # 100 d'épargne, prêt relais de 400 remboursé sur une dette de 500 : on en compte 15 %, soit 75.
+    assert nettes([100], [-300], [500]) == [25]
+
+
+def test_remboursement_courant_inchange():
+    assert nettes([100], [40], [500]) == [40]          # 60 remboursés, sous le plafond de 75
+    assert nettes([100], [-300], [None]) == [-300]     # dette précédente inconnue : aucune correction
