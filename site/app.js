@@ -7,9 +7,15 @@ const echappe = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCod
 const normal = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/œ/g, "oe").replace(/[-'’]/g, " ").replace(/\bst\b/g, "saint").replace(/\bste\b/g, "sainte");
 const nb = (x, d = 0) => x.toLocaleString("fr-FR", { maximumFractionDigits: d });
+// Deux décimales si l'arrondi ferait croire qu'un seuil est atteint, comme dans verdict.py.
+const precis = (x) => {
+  const a = Math.round(x * 10) / 10;
+  if (![8, 10, 12].includes(a) || Math.abs(x - a) < 1e-9) return nb(a, 1);
+  return nb((x < a ? Math.floor(x * 100) : Math.ceil(x * 100)) / 100, 2);
+};
 const euros = (x) => x === null ? "n. c." : `${nb(x)} €`;
-const pct = (x) => x === null ? "n. c." : `${nb(x * 100, 1)} %`;
-const ans = (x) => x === null ? "pas d'épargne" : x === 0 ? "aucune dette" : `${nb(x, 1)} ${x < 2 ? "an" : "ans"}`;
+const pct = (x) => x === null ? "n. c." : `${precis(x * 100)} %`;
+const ans = (x) => x === null ? "pas d'épargne" : x === 0 ? "aucune dette" : `${precis(x)} ${x < 2 ? "an" : "ans"}`;
 const lire = async (f) => {
   const r = await fetch(`data/${f}.json`);
   if (!r.ok) throw new Error(f);
@@ -188,7 +194,7 @@ async function commune(code) {
   } else {
     page.innerHTML = `<section class="verdict"><div class="halo">${icone(c.meteo)}</div><div><h1>${echappe(c.nom)}</h1>
       <p class="titre">${NOMS[c.meteo]}</p>${c.phrases.map((p) => `<p>${echappe(p)}</p>`).join("")}
-      <p class="note">${nb(c.pop)} habitants. Comptes de ${meta.annee - 2} à ${meta.annee}.</p></div></section>
+      <p class="note">${nb(c.pop)} habitants. Comptes de ${meta.annee - 2} à ${meta.annee}.</p>${code === "75056" ? `<p class="note">Paris est à la fois une commune et un département. Son budget couvre donc des missions que les autres villes n'ont pas : la comparaison a ses limites.</p>` : ""}</div></section>
       ${centEuros(c.series)}${courbe(c)}${comparaison(c)}${simulateur()}${expert(c)}`;
     brancher(c);
   }

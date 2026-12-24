@@ -42,4 +42,4 @@ def test_sans_dette_mais_en_deficit_n_est_pas_rassurant():
 
 def test_le_texte_ne_contredit_pas_le_seuil():
     s = signaux([1000] * 3, [99.7] * 3, [1] * 3, 0)
-    assert points(s)[0] == 1 and "garde 9,9 " in phrases(s)[0]
+    assert points(s)[0] == 1 and "garde 9,97 " in phrases(s)[0]

@@ -39,9 +39,11 @@ def meteo(p: list[int]) -> str:
 
 
 def _nombre(x: float) -> str:
-    """Tronque au lieu d'arrondir : 9,97 ne doit pas s'afficher 10 s'il rate le seuil de 10."""
-    x = math.floor(x * 10 + 1e-9) / 10
-    return (f"{x:.1f}".removesuffix(".0")).replace(".", ",")
+    """Une décimale, ou deux si l'arrondi ferait croire qu'un seuil est atteint (9,97 et non 10)."""
+    arrondi = round(x, 1)
+    if arrondi in (8, 10, 12) and abs(x - arrondi) > 1e-9:
+        arrondi = math.floor(x * 100) / 100 if x < arrondi else math.ceil(x * 100) / 100
+    return f"{arrondi:.2f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def phrases(s: dict) -> list[str]:

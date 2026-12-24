@@ -43,6 +43,7 @@ Ce sont les 20 communes les plus proches selon la population (en logarithme, ave
 
 ## Limites
 
+- Paris est à la fois une commune et un département : son verdict et sa comparaison sont à lire avec prudence.
 - Les trois signaux dépendent tous de l'épargne : la note mesure surtout une capacité à dégager des marges.
 - Une dette élevée peut financer un investissement utile : la météo ne juge pas les choix politiques.
 - Une vente exceptionnelle peut encore peser, même sur trois ans.

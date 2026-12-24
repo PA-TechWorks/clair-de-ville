@@ -138,7 +138,7 @@ def fiche(c: dict, voisines: list[dict]) -> dict:
         "annees": [a["annee"] for a in c["annees"]],
         "series": {k: [arrondi(a[k], 2) for a in c["annees"]] for k in AGREGATS},
         "points": c["points"], "meteo": c["meteo"], "phrases": phrases(c["signaux"]),
-        "ind": {k: arrondi(v) for k, v in c["ind"].items()}, "mediane": mediane,
+        "ind": {k: arrondi(v, 6) for k, v in c["ind"].items()}, "mediane": mediane,
         "jumelles": [[v["code"], v["nom"], v["dep_code"], v["pop"], v["meteo"], arrondi(v["ind"]["taux"])]
                      for v in voisines],
         "fusion": max((a["annee"] for a in c["annees"] if a["morceaux"] > 1), default=None),
