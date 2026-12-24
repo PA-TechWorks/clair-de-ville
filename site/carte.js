@@ -19,7 +19,7 @@ const CRITERES = {
   rigidite: { nom: "Poids du personnel et des intérêts", dep: "Part médiane des recettes", f: pct, aide: "Part des recettes déjà engagée. Plus c'est clair, moins la commune a de marge." },
   evolution: { nom: "Évolution de l'épargne", dep: "Évolution médiane du taux d'épargne", f: pts, aide: "Les trois dernières années comparées aux trois précédentes. Vert : l'épargne monte. Orange : elle baisse." },
 };
-const TAILLES = { toutes: "Toutes les communes", 500: "Moins de 500 habitants", 3500: "De 500 à 3 499 habitants", 10000: "De 3 500 à 9 999 habitants", grandes: "10 000 habitants et plus" };
+const TAILLES = { toutes: "Toutes les communes", village: "Moins de 500 habitants", bourg: "De 500 à 3 499 habitants", petite: "De 3 500 à 9 999 habitants", grandes: "10 000 habitants et plus" };
 const METEOS = ["orage", "nuageux", "eclaircies", "soleil"];
 
 let memoCarte, memoFrance;

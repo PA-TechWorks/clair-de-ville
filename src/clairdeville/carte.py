@@ -4,7 +4,7 @@ from collections import defaultdict
 from statistics import median, quantiles
 
 # Bornes de population : la dernière tranche est ouverte.
-TRANCHES = {"toutes": (0, None), "500": (0, 500), "3500": (500, 3500), "10000": (3500, 10_000),
+TRANCHES = {"toutes": (0, None), "village": (0, 500), "bourg": (500, 3500), "petite": (3500, 10_000),
             "grandes": (10_000, None)}
 CRITERES = ["taux", "ans", "dette_hab", "equip_hab", "rigidite", "evolution"]
 MINIMUM = 5  # en dessous, la médiane ne dirait rien du département

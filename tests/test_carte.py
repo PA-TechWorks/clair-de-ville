@@ -12,7 +12,7 @@ def test_mediane_et_part_de_soleil():
     groupe = [commune("01", 100, t) for t in (.1, .2, .3, .4)] + [commune("01", 100, .9, meteo="orage")]
     stats = carte(groupe)["departements"]["01"]["stats"]
     assert stats["toutes"]["taux"] == .3 and stats["toutes"]["soleil"] == .8
-    assert stats["500"]["n"] == 5 and stats["grandes"] == {"n": 0}
+    assert stats["village"]["n"] == 5 and stats["grandes"] == {"n": 0}
 
 
 def test_trop_peu_de_communes_pas_de_mediane():
@@ -28,7 +28,7 @@ def test_sans_epargne_compte_comme_le_pire_delai():
 
 def test_chaque_commune_dans_une_seule_tranche():
     for pop in (0, 499, 500, 3499, 3500, 9999, 10_000, 2_000_000):
-        assert sum(dans_tranche(pop, t) for t in ("500", "3500", "10000", "grandes")) == 1
+        assert sum(dans_tranche(pop, t) for t in ("village", "bourg", "petite", "grandes")) == 1
 
 
 def test_carte_du_site(site):
