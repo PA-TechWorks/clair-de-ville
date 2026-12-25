@@ -31,7 +31,7 @@ Un lien n'est pas une cause : ces chiffres décrivent les communes, ils n'expliq
 
 ## Trois pièges trouvés dans les données
 
-**Les 709 doublons qui n'en étaient pas.** Certaines communes avaient plusieurs montants pour la même année. En regardant les cas un par un, la cause est apparue : ce sont des communes fusionnées, dont les anciens comptes restent séparés sous le nouveau code. Il fallait les additionner, pas les supprimer. Il ne reste que 2 lignes écartées.
+**Les 709 doublons qui n'en étaient pas.** Certaines communes avaient plusieurs montants pour la même année. En regardant quelques cas de près, la cause est apparue : ce sont des communes fusionnées, dont les anciens comptes restent séparés sous le nouveau code. Il fallait les additionner, pas les supprimer. Il ne reste que 2 lignes écartées.
 
 **Le remboursement qui faisait baisser la note.** Une commune qui rembourse d'un coup un prêt relais semblait en difficulté, alors que sa dette fondait. Le [barème](METHODE.md) ne compte plus que la part courante des remboursements.
 
