@@ -1,52 +1,70 @@
 # Clair de Ville
 
-**[Ouvrir le site](https://pa-techworks.github.io/clair-de-ville/)**
+**Le vrai bilan de ta ville, en clair.** Les comptes des communes sont publics, mais il faut être comptable pour les lire. Ce site les traduit : une météo financière, trois phrases simples, et les calculs qui les justifient, pour 34 858 communes.
 
-**Le vrai bilan de ta ville, en clair.** On tape le nom d'une commune : le site donne sa météo financière, trois phrases simples et les calculs qui la justifient.
+### [Ouvrir le site](https://pa-techworks.github.io/clair-de-ville/)
 
-![Fiche d'une commune fictive](docs/apercu.png)
+[![Épargne médiane des communes, par département](docs/carte.jpg)](https://pa-techworks.github.io/clair-de-ville/#/carte/taux)
 
-*Capture réalisée avec des données fictives.*
+## Ce que les données racontent
 
-## Ce que fait le projet
+L'[analyse exploratoire](https://pa-techworks.github.io/clair-de-ville/#/analyse) pose huit questions à toutes les communes. Résultats du 25 décembre 2026 :
 
-- **Un verdict lisible.** De « grand soleil » à « orage », selon un [barème public](METHODE.md).
-- **Une comparaison juste.** Chaque commune est comparée à 20 villes jumelles, choisies sur leur profil et non sur leurs finances.
-- **Une carte.** Neuf critères, un filtre par taille de commune, et un zoom sur les communes de chaque département.
-- **Un simulateur.** Nouvel emprunt, recettes en baisse, charges en hausse : la météo change en direct.
-- **Une analyse exploratoire.** Huit questions posées à toutes les communes, un graphique chacune.
-- **Un duel.** Deux communes côte à côte.
-- **Du contexte.** Prix des logements, taxe foncière, comptes de l'intercommunalité et derniers marchés publics.
-- **Des contrôles.** Si les comptes ne s'équilibrent pas, le site n'est pas publié.
+1. **L'épargne recule.** La commune du milieu gardait 21,6 % de ses recettes en 2020, et 18,4 % en 2025 : le plus bas niveau depuis 2018, début des données.
+2. **La taille compte beaucoup.** La médiane est de 24,6 % sous 200 habitants, et de 13,3 % entre 10 000 et 49 999.
+3. **Ville chère ne veut pas dire ville qui épargne.** À taille égale, le lien entre prix des logements et épargne est presque nul (corrélation de rang entre -0,02 et 0,05).
+4. **La météo est une photo, pas une prévision.** 74 % des communes « en orage » en 2022 en sont sorties trois ans plus tard.
 
-## Essayer en deux minutes
+![Épargne médiane de 2018 à 2025](docs/evolution.jpg)
+
+![Épargne selon la taille de la commune](docs/taille.jpg)
+
+Un lien n'est pas une cause : ces chiffres décrivent les communes, ils n'expliquent pas leurs choix.
+
+## Ce qu'on peut faire sur le site
+
+- **Chercher sa commune** par nom, code postal ou position, et lire son verdict.
+- **Explorer la carte** selon neuf critères, avec un filtre par taille, jusqu'à la commune.
+- **Comparer deux communes**, ou une commune à ses 20 « villes jumelles ».
+- **Simuler** un emprunt, une baisse de recettes ou une hausse de charges.
+- **Comprendre les mots** : tout est expliqué comme le budget d'un foyer.
+
+## Trois pièges trouvés dans les données
+
+**Les 709 doublons qui n'en étaient pas.** Certaines communes avaient plusieurs montants pour la même année. En regardant les cas un par un, la cause est apparue : ce sont des communes fusionnées, dont les anciens comptes restent séparés sous le nouveau code. Il fallait les additionner, pas les supprimer. Il ne reste que 2 lignes écartées.
+
+**Le remboursement qui faisait baisser la note.** Une commune qui rembourse d'un coup un prêt relais semblait en difficulté, alors que sa dette fondait. Le [barème](METHODE.md) ne compte plus que la part courante des remboursements.
+
+**La carte trompeuse.** Comparer les départements sans tenir compte de la taille favorise ceux qui ont beaucoup de villages. L'analyse montre donc l'écart brut et l'écart à taille égale.
+
+## Comment ça marche
+
+```
+6 sources publiques → DuckDB (SQL) → contrôles → Python → JSON → site statique
+```
+
+| Dossier | Contenu |
+| --- | --- |
+| [`sql/`](sql/communes.sql) | Mise en forme, fusions et contrôle comptable |
+| [`src/clairdeville/`](src/clairdeville) | Téléchargement, verdict, villes jumelles, analyse exploratoire |
+| [`site/`](site) | Le site, sans framework ni bibliothèque |
+| [`tests/`](tests) | 58 tests : seuils, cas limites, fichiers abîmés, égalité entre Python et JavaScript |
+| [`METHODE.md`](METHODE.md) | Les choix, les seuils et les limites |
+
+**Rien n'est publié si les comptes ne s'équilibrent pas** (recettes − dépenses = épargne, à 1 € près), si le fichier est tronqué ou si plus de 1 % des lignes sont anormales.
+
+### Essayer chez soi
 
 Il faut [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run clair demo         # communes fictives
+uv run clair demo         # communes fictives ; « telecharger » pour les vrais comptes
 uv run clair construire   # contrôles, calculs et fichiers du site
 uv run clair servir       # http://localhost:8000
 ```
 
-Pour les vrais comptes, remplacer `demo` par `telecharger`.
-
-## Comment ça marche
-
-```
-CSV de l'OFGL → DuckDB (SQL) → contrôles → Python (verdict, jumelles) → JSON → site statique
-```
-
-| Dossier | Contenu |
-| --- | --- |
-| `sql/` | Mise en forme et contrôle comptable |
-| `src/clairdeville/` | Téléchargement, verdict, villes jumelles, export |
-| `site/` | Le site, sans framework ni bibliothèque |
-| `outils/` | Fabrication des fonds de carte, à lancer seulement si le découpage change |
-| `tests/` | Seuils, cas limites, égalité entre Python et JavaScript |
-
-## Les sources
+### Les sources
 
 | Source | Producteur | Rôle |
 | --- | --- | --- |
@@ -57,19 +75,21 @@ CSV de l'OFGL → DuckDB (SQL) → contrôles → Python (verdict, jumelles) →
 | [Commande publique (DECP)](https://www.data.gouv.fr/datasets/608c055b35eb4e6ee20eb325) | Colin Maudry | Derniers marchés |
 | [API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) | Etalab | Codes postaux, superficie, géolocalisation |
 
-Aucune clé n'est nécessaire. Seule la première source est obligatoire : si une autre tombe en panne, le site se publie sans elle et l'indique sur sa page Sources.
+Aucune clé n'est nécessaire. Si une source facultative tombe en panne, le site se publie sans elle et le signale.
 
-## Publier
+### Publier
 
-1. Dans **Settings > Pages**, choisir **GitHub Actions** comme source.
-2. Dans **Actions > Publier le site**, lancer le workflow avec les données `reelles` ou `demo`.
+Dans **Settings > Pages**, choisir **GitHub Actions**, puis lancer **Actions > Publier le site**. La mise à jour est ensuite mensuelle. GitHub la suspend après 60 jours sans activité : il suffit de la réactiver dans l'onglet Actions.
 
-Le site se met ensuite à jour chaque mois. GitHub suspend cette tâche après 60 jours sans activité sur le dépôt : il suffit alors de la réactiver dans l'onglet Actions.
+## Comment ce projet a été fait
+
+Le code a été écrit avec Claude, une IA d'Anthropic, et l'historique des commits le montre.
 
 ## À faire
 
 - [x] Première publication avec les données réelles
-- [ ] [Contrôle de 10 communes par leur balance](docs/controle-balances.md)
+- [ ] [Contrôle de 10 communes par leur balance comptable](docs/controle-balances.md)
+- [ ] Relecture à la main de 20 verdicts
 - [ ] Test de lecture avec cinq personnes
 
 ## Licences

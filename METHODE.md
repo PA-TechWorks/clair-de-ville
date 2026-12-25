@@ -47,6 +47,15 @@ Elles n'entrent jamais dans la météo.
 - **Intercommunalité :** comptes consolidés sur trois ans, budgets annexes compris. La commune est présentée sur son seul budget principal : les deux ne s'additionnent pas.
 - **Marchés publics :** déclarés par les acheteurs, avec des oublis et des erreurs de montant possibles. Aucun total n'est donc affiché. Le nom des entreprises n'est pas repris.
 
+## Analyse exploratoire
+
+- **Médianes et quartiles**, car quelques communes ont des valeurs extrêmes. Elles sont regroupées aux bords des graphiques, jamais supprimées.
+- **Évolution à périmètre constant :** les mêmes communes chaque année.
+- **Corrélation de rang de Spearman**, qui mesure l'ordre et résiste aux extrêmes. L'épargne et le poids du personnel sont liés par construction.
+- **À taille égale :** chaque commune est comparée à la médiane de sa tranche de population, puis on prend la médiane des écarts par département.
+- **Test du barème :** la météo calculée sur 2020-2022 est confrontée à celle de 2023-2025, sans année commune.
+- **Aucun chiffre** sur un groupe de moins de 30 communes, sauf par département (5 au moins).
+
 ## Villes jumelles
 
 Ce sont les 20 communes les plus proches selon la population (en logarithme, avec le poids le plus fort), la tranche de revenu et les caractères rural, montagnard et touristique. Les finances n'entrent pas dans ce choix. Une alerte s'affiche si la jumelle médiane est deux fois plus petite ou plus grande.
