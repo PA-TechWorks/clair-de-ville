@@ -23,6 +23,7 @@ from .config import (
     SQL,
     TOLERANCE_ANOMALIES,
 )
+from .exploration import explorer
 from .jumelles import comparaison_fragile, trouver
 from .verdict import METEOS, meteo, nettes, phrases, points, signaux
 
@@ -91,33 +92,38 @@ def indicateurs(annees: list[dict], s: dict) -> dict:
     }
 
 
+def noter(annees: list[dict], derniere: int) -> dict | None:
+    """Applique le barème aux trois années qui finissent en `derniere`. None s'il manque un compte."""
+    trois = [a for a in annees if derniere - 3 < a["annee"] <= derniere]
+    if len(trois) != 3 or not trois[-1]["pop"] or any(a[k] is None for a in trois for k in INDISPENSABLES):
+        return None
+    dettes = {a["annee"]: a["det"] for a in annees}
+    eb, en = [a["eb"] for a in trois], [a["en"] for a in trois]
+    corrigees = nettes(eb, en, [dettes.get(a["annee"] - 1) for a in trois])
+    s = signaux([a["rec"] for a in trois], eb, corrigees, trois[-1]["det"])
+    p = points(s)
+    return {
+        "signaux": s, "points": p, "meteo": meteo(p),
+        "sans_correction": meteo(points(s | {"positives": sum(x > 0 for x in en)})),
+        "exceptionnels": [a["annee"] for a, x, y in zip(trois, en, corrigees) if y - x > 0.01],
+    }
+
+
 def analyser(lignes: list[dict]) -> tuple[list[dict], list[dict], int]:
     """Sépare les communes analysées de celles dont les trois derniers comptes sont incomplets."""
     par_annee = Counter(x["annee"] for x in lignes)
     derniere = max(a for a, n in par_annee.items() if n >= ANNEE_COMPLETE * max(par_annee.values()))
-    lignes = [x for x in lignes if x["annee"] <= derniere]
     par_commune = defaultdict(list)
     for x in lignes:
-        par_commune[x["code"]].append(x)
+        if x["annee"] <= derniere:
+            par_commune[x["code"]].append(x)
     analysees, absentes = [], []
     for annees in par_commune.values():
-        trois = [a for a in annees if a["annee"] > derniere - 3]
-        complet = len(trois) == 3 and trois[-1]["pop"] and all(
-            a[k] is not None for a in trois for k in INDISPENSABLES)
-        if not complet:
+        note = noter(annees, derniere)
+        if note:
+            analysees.append(annees[-1] | note | {"annees": annees, "ind": indicateurs(annees, note["signaux"])})
+        else:
             absentes.append(annees[-1])
-            continue
-        dettes = {a["annee"]: a["det"] for a in annees}
-        eb, en = [a["eb"] for a in trois], [a["en"] for a in trois]
-        corrigees = nettes(eb, en, [dettes.get(a["annee"] - 1) for a in trois])
-        s = signaux([a["rec"] for a in trois], eb, corrigees, trois[-1]["det"])
-        sans_correction = meteo(points(s | {"positives": sum(x > 0 for x in en)}))
-        p = points(s)
-        analysees.append(trois[-1] | {
-            "annees": annees, "signaux": s, "points": p, "meteo": meteo(p),
-            "ind": indicateurs(annees, s), "sans_correction": sans_correction,
-            "exceptionnels": [a["annee"] for a, x, y in zip(trois, en, corrigees) if y - x > 0.01],
-        })
     return analysees, absentes, derniere
 
 
@@ -203,6 +209,7 @@ def construire() -> dict:
     for dep, contenu in departements.items():
         ecrire(SITE_DATA / f"{dep}.json", contenu)
     ecrire(SITE_DATA / "carte.json", carte(communes))
+    ecrire(SITE_DATA / "analyse.json", explorer(communes, noter, derniere))
     ecrire(SITE_DATA / "index.json",
            [[c["code"], c["nom"], c["dep_code"], c["pop"] or 0, *donnees["geo"].get(c["code"], {}).get("cp", [])]
             for c in communes + absentes])

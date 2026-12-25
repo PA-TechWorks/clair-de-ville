@@ -1,42 +1,17 @@
 import { points, meteo, simuler } from "./verdict.js";
-import { $, NOMS, echappe, normal, nb, euros, pct, ans, lire, icone } from "./commun.js";
+import { $, NOMS, echappe, normal, nb, euros, pct, ans, lire, icone, combobox } from "./commun.js";
 import { pageCarte, pageDepartement, apercuCarte } from "./carte.js";
+import { pageAnalyse } from "./analyse.js";
+import { pageComparer } from "./comparer.js";
+import { pageComprendre } from "./comprendre.js";
 
 const page = $("#page"), champ = $("#champ"), liste = $("#liste");
-let meta, index, choix = -1, visibles = [], tour = 0;
+let meta, index, tour = 0;
 
 /* Recherche */
-function suggerer() {
-  const q = normal(champ.value.trim());
-  visibles = !q ? [] : index
-    .filter((c) => /^\d/.test(q) ? c.slice(4).some((cp) => cp.startsWith(q)) || c[0].startsWith(q) : c.cle.includes(q))
-    .sort((a, b) => (b.cle.startsWith(q) - a.cle.startsWith(q)) || b[3] - a[3])
-    .slice(0, 8);
-  choix = visibles.length ? 0 : -1;
-  liste.innerHTML = visibles.map((c, i) =>
-    `<li id="o${i}" role="option" aria-selected="${i === choix}" data-code="${echappe(c[0])}">${echappe(c[1])} <small>${echappe(c[2])}</small></li>`,
-  ).join("") || (q ? `<li class="vide">Aucune commune trouvée.</li>` : "");
-  ouvrir(Boolean(q));
-}
-function ouvrir(oui) {
-  liste.hidden = !oui;
-  champ.setAttribute("aria-expanded", oui);
-  if (oui && choix >= 0) champ.setAttribute("aria-activedescendant", `o${choix}`);
-  else champ.removeAttribute("aria-activedescendant");
-}
-function aller(code) { champ.value = ""; ouvrir(false); champ.blur(); location.hash = `/${code}`; }
-champ.addEventListener("input", suggerer);
-champ.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") return ouvrir(false);
-  if (!["ArrowDown", "ArrowUp"].includes(e.key) || !visibles.length) return;
-  e.preventDefault();
-  choix = (choix + (e.key === "ArrowDown" ? 1 : -1) + visibles.length) % visibles.length;
-  [...liste.children].forEach((li, i) => li.setAttribute("aria-selected", i === choix));
-  ouvrir(true);
-});
-$("#recherche").addEventListener("submit", (e) => { e.preventDefault(); if (visibles[choix]) aller(visibles[choix][0]); });
-liste.addEventListener("pointerdown", (e) => { const li = e.target.closest("[data-code]"); if (li) { e.preventDefault(); aller(li.dataset.code); } });
-champ.addEventListener("blur", () => ouvrir(false));
+function aller(code) { champ.value = ""; champ.blur(); location.hash = `/${code}`; }
+combobox(champ, liste, () => index, aller);
+$("#recherche").addEventListener("submit", (e) => e.preventDefault());
 
 /* Accueil */
 function accueil() {
@@ -48,7 +23,8 @@ function accueil() {
     <div class="boutons"><button type="button" id="ici">Trouver ma commune</button><button type="button" id="hasard">Voir une commune au hasard</button></div><p id="etat-ici" class="note" role="status"></p></div>
     <section class="ciel"><h2>Le ciel de ${meta.annee}</h2><ul>${exemples.map((m) => `<li>${icone(m)}<strong>${pct(meta.repartition[m] / meta.communes)}</strong>${NOMS[m]}</li>`).join("")}</ul>
     <p>Part des ${nb(meta.communes)} communes analysées.</p></section>
-    <section id="apercu" class="apercu" hidden></section>`;
+    <section id="apercu" class="apercu" hidden></section>
+    <section class="portes"><a href="#/analyse"><h2>L'analyse</h2><p>Les petites communes épargnent-elles plus ? Les villes chères aussi ? Huit questions, huit graphiques.</p></a><a href="#/comparer"><h2>Le duel</h2><p>Mets ta commune face à une autre, chiffre par chiffre.</p></a><a href="#/comprendre"><h2>Les mots</h2><p>Épargne brute, dette, investissement : tout expliqué comme le budget d'un foyer.</p></a></section>`;
   if (!meta.demo) apercuCarte($("#apercu")).catch(() => {});
   $("#ici").onclick = localiser;
   $("#hasard").onclick = () => aller(index[Math.floor(Math.random() * index.length)][0]);
@@ -95,6 +71,8 @@ function marches(c) {
   return `<section><h2>Ses derniers marchés publics</h2><ul class="marches">${m.derniers.map(([d, objet, montant]) => `<li><span>${echappe(objet)}<small>${jour(d)}</small></span><strong>${montant ? euros(montant) : "Montant non publié"}</strong></li>`).join("")}</ul>
     <p class="note">${nb(m.n)} marché${m.n > 1 ? "s" : ""} publié${m.n > 1 ? "s" : ""} depuis ${m.depuis}. Montants maximaux déclarés par la commune, sans vérification. Les petits achats n'y figurent pas toujours.</p></section>`;
 }
+
+const actions = (code) => `<div class="actions"><a class="bouton" href="#/comparer/${code}/-">Comparer</a><button type="button" id="lien">Copier le lien</button><button type="button" id="pdf">Enregistrer en PDF</button><a href="#/comprendre">Comprendre ces mots</a></div>`;
 
 /* D'où viennent les chiffres */
 function pageSources() {
@@ -225,8 +203,12 @@ async function commune(code, actuel) {
       <h1>${echappe(c.nom)}</h1>
       <p class="titre">${NOMS[c.meteo]}</p>${c.phrases.map((p) => `<p>${echappe(p)}</p>`).join("")}
       <p class="note">${nb(c.pop)} habitants. Comptes de ${meta.annee - 2} à ${meta.annee}.</p>${code === "75056" ? `<p class="note">Paris est à la fois une commune et un département. Son budget couvre donc des missions que les autres villes n'ont pas : la comparaison a ses limites.</p>` : ""}</div></section>
-      ${centEuros(c.series)}${courbe(c)}${comparaison(c)}${contexte(c)}${interco(c)}${simulateur()}${marches(c)}${expert(c)}`;
+      ${actions(code)}${centEuros(c.series)}${courbe(c)}${comparaison(c)}${contexte(c)}${interco(c)}${simulateur()}${marches(c)}${expert(c)}`;
     brancher(c);
+    $("#lien").onclick = async (e) => {
+      try { await navigator.clipboard.writeText(location.href); e.target.textContent = "Lien copié"; } catch { e.target.textContent = "Copie l'adresse du navigateur"; }
+    };
+    $("#pdf").onclick = () => print();
   }
   scrollTo(0, 0);
   page.focus({ preventScroll: true });
@@ -235,10 +217,15 @@ async function commune(code, actuel) {
 async function router() {
   const [page1, ...reste] = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
   const moi = ++tour, actuel = () => moi === tour;
-  $("#nav-carte").toggleAttribute("aria-current", ["carte", "departement"].includes(page1));
+  document.querySelectorAll("nav [data-page]").forEach((l) => {
+    if (l.dataset.page.split(" ").includes(page1)) l.setAttribute("aria-current", "page"); else l.removeAttribute("aria-current");
+  });
   try {
     if (!page1) accueil();
     else if (page1 === "sources") pageSources();
+    else if (page1 === "comprendre") pageComprendre(page, meta);
+    else if (page1 === "analyse") await pageAnalyse(page, meta, actuel);
+    else if (page1 === "comparer") await pageComparer(page, meta, index, actuel, ...reste);
     else if (page1 === "carte") await pageCarte(page, meta, actuel, ...reste);
     else if (page1 === "departement") await pageDepartement(page, meta, actuel, ...reste);
     else await commune(page1, actuel);

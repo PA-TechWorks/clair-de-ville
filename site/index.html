@@ -17,12 +17,12 @@
 <body>
 <p id="demo" class="demo" hidden>Démonstration : ces communes et ces chiffres sont fictifs.</p>
 <header>
-  <nav><a class="marque" href="#/">Clair de Ville</a><a id="nav-carte" href="#/carte">Carte de France</a></nav>
+  <nav><a class="marque" href="#/">Clair de Ville</a><a data-page="carte departement" href="#/carte">Carte</a><a data-page="analyse" href="#/analyse">Analyse</a><a data-page="comparer" href="#/comparer">Comparer</a><a data-page="comprendre" href="#/comprendre">Comprendre</a></nav>
   <form id="recherche" role="search" autocomplete="off">
     <label for="champ">Comment va ta ville ?</label>
     <div class="saisie">
     <input id="champ" type="search" placeholder="Nom ou code postal" role="combobox" aria-expanded="false" aria-controls="liste" aria-autocomplete="list">
-    <ul id="liste" role="listbox" aria-label="Communes" hidden></ul>
+    <ul id="liste" class="suggestions" role="listbox" aria-label="Communes" hidden></ul>
     </div>
   </form>
 </header>

@@ -14,6 +14,8 @@
 - **Une comparaison juste.** Chaque commune est comparée à 20 villes jumelles, choisies sur leur profil et non sur leurs finances.
 - **Une carte.** Neuf critères, un filtre par taille de commune, et un zoom sur les communes de chaque département.
 - **Un simulateur.** Nouvel emprunt, recettes en baisse, charges en hausse : la météo change en direct.
+- **Une analyse exploratoire.** Huit questions posées à toutes les communes, un graphique chacune.
+- **Un duel.** Deux communes côte à côte.
 - **Du contexte.** Prix des logements, taxe foncière, comptes de l'intercommunalité et derniers marchés publics.
 - **Des contrôles.** Si les comptes ne s'équilibrent pas, le site n'est pas publié.
 
